@@ -290,7 +290,9 @@ function renderBackdrop(
             return (
                 <span className={cls} key={idx}>
                     {text.slice(0, local)}
-                    <span className="caret-marker" ref={markerRef} />
+                    <span className="caret-marker" ref={markerRef}>
+                        {"⁠"}
+                    </span>
                     {text.slice(local)}
                 </span>
             );

@@ -30,7 +30,12 @@ export default function App() {
     useEffect(() => {
         if (!focusMode) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setFocusMode(false);
+            if (e.key === "Escape") {
+                // Consume it so the keypress doesn't also fall through to the
+                // native macOS layer and exit fullscreen along with focus mode.
+                e.preventDefault();
+                setFocusMode(false);
+            }
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
