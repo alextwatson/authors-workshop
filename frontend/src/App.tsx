@@ -8,29 +8,47 @@ import CharactersView from "./components/views/CharactersView";
 import WorldBuildingView from "./components/views/WorldBuildingView";
 import NoteBoardView from "./components/views/NoteBoardView";
 import ProjectSettingsView from "./components/views/ProjectSettingsView";
+import SearchOverlay from "./components/SearchOverlay";
 import TrashView from "./components/views/TrashView";
 import { resolveFocusSettings } from "./focus";
 
 export default function App() {
     const [project, setProject] = useState<main.Project | null>(null);
     const [section, setSection] = useState<Section>("manuscript");
-    // An optional outline-object id to focus when arriving in a section, used
-    // for the bidirectional Outline <-> Emotional Arc hyperlinks.
+    // An optional id to single out on arriving in a section — used by the
+    // bidirectional Outline <-> Emotional Arc hyperlinks and by search results.
+    // Its shape is per-section; see each view's focusId handling.
     const [focusId, setFocusId] = useState<string | null>(null);
     const [sidebarOpen, setSidebarOpen] = useState(true);
     // Focus mode strips all chrome down to the page you're writing on. It only
     // applies in the manuscript editor; Esc leaves it.
     const [focusMode, setFocusMode] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
 
     function navigate(to: Section, focus: string | null = null) {
         setSection(to);
         setFocusId(focus);
     }
 
+    // Cmd/Ctrl-F opens project-wide search from anywhere, focus mode included.
+    // There's no native find in the webview, so nothing is being taken away.
+    useEffect(() => {
+        if (!project) return;
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") {
+                e.preventDefault();
+                setSearchOpen(true);
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [project]);
+
     useEffect(() => {
         if (!focusMode) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") {
+            // Esc belongs to the search panel while it's up; it closes itself.
+            if (e.key === "Escape" && !searchOpen) {
                 // Consume it so the keypress doesn't also fall through to the
                 // native macOS layer and exit fullscreen along with focus mode.
                 e.preventDefault();
@@ -39,7 +57,7 @@ export default function App() {
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [focusMode]);
+    }, [focusMode, searchOpen]);
 
     // Leaving the manuscript section drops focus mode so other views keep chrome.
     useEffect(() => {
@@ -78,6 +96,7 @@ export default function App() {
                 {section === "manuscript" ? (
                     <ManuscriptView
                         project={project}
+                        focusId={focusId}
                         chromeVisible={sidebarOpen}
                         focusMode={focusMode}
                         focus={resolveFocusSettings(project.meta.focus)}
@@ -86,11 +105,11 @@ export default function App() {
                 ) : section === "outline" ? (
                     <OutlineView project={project} focusId={focusId} />
                 ) : section === "characters" ? (
-                    <CharactersView project={project} onNavigate={navigate} />
+                    <CharactersView project={project} focusId={focusId} onNavigate={navigate} />
                 ) : section === "worldbuilding" ? (
-                    <WorldBuildingView project={project} />
+                    <WorldBuildingView project={project} focusId={focusId} />
                 ) : section === "noteboard" ? (
-                    <NoteBoardView project={project} />
+                    <NoteBoardView project={project} focusId={focusId} />
                 ) : (
                     <div className="view">
                         {section === "trash" && <TrashView />}
@@ -102,6 +121,16 @@ export default function App() {
                     </div>
                 )}
             </main>
+            {searchOpen && (
+                <SearchOverlay
+                    project={project}
+                    onClose={() => setSearchOpen(false)}
+                    onJump={(to, focus) => {
+                        navigate(to, focus);
+                        setSearchOpen(false);
+                    }}
+                />
+            )}
         </div>
     );
 }

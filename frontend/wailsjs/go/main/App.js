@@ -178,6 +178,10 @@ export function SetParts(arg1, arg2) {
   return window['go']['main']['App']['SetParts'](arg1, arg2);
 }
 
+export function SyncProgress(arg1, arg2) {
+  return window['go']['main']['App']['SyncProgress'](arg1, arg2);
+}
+
 export function WriteAtlas(arg1, arg2) {
   return window['go']['main']['App']['WriteAtlas'](arg1, arg2);
 }

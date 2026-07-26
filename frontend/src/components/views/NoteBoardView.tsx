@@ -20,6 +20,8 @@ import { newId } from "../../docnames";
 
 interface Props {
     project: main.Project;
+    // A note id to pan to and flag on arrival, set by search results.
+    focusId?: string | null;
 }
 
 type SaveState = "idle" | "unsaved" | "saved" | "error";
@@ -43,7 +45,7 @@ const ZOOM_SPEED = 0.0015;
 // against); the whole canvas pans and zooms via a single CSS transform, so the
 // notes and threads inherit it without per-element conversion. Mirrors the
 // AtlasView interaction + autosave model.
-export default function NoteBoardView({ project }: Props) {
+export default function NoteBoardView({ project, focusId }: Props) {
     const [loaded, setLoaded] = useState(false);
     const [board, setBoard] = useState<NoteBoard>(emptyBoard);
     const [view, setView] = useState<View>({ zoom: 1, x: 0, y: 0 });
@@ -52,6 +54,9 @@ export default function NoteBoardView({ project }: Props) {
     // The currently selected thread (for deletion) and the open colour palette.
     const [selThread, setSelThread] = useState<string | null>(null);
     const [palette, setPalette] = useState<string | null>(null);
+    // A note the search sent us to, ringed briefly so it's findable on a
+    // crowded board. Mirrors the outline's arrival highlight.
+    const [highlightId, setHighlightId] = useState<string | null>(null);
     const [saveState, setSaveState] = useState<SaveState>("idle");
     const [error, setError] = useState("");
 
@@ -83,6 +88,25 @@ export default function NoteBoardView({ project }: Props) {
             }
         };
     }, []);
+
+    // Pan to the note a search result pointed at. The canvas is positioned by a
+    // single translate/scale with its origin at 0,0, so putting a board point
+    // in the middle of the viewport is just solving for the translation.
+    useEffect(() => {
+        if (!loaded || !focusId) return;
+        const note = board.notes.find((n) => n.id === focusId);
+        const vp = viewportRef.current;
+        if (!note || !vp) return;
+        const rect = vp.getBoundingClientRect();
+        setView((v) => ({
+            ...v,
+            x: rect.width / 2 - (note.x + note.w / 2) * v.zoom,
+            y: rect.height / 2 - (note.y + note.h / 2) * v.zoom,
+        }));
+        setHighlightId(focusId);
+        const t = window.setTimeout(() => setHighlightId(null), 2000);
+        return () => window.clearTimeout(t);
+    }, [loaded, focusId]);
 
     // Wheel zoom needs a non-passive listener to call preventDefault.
     useEffect(() => {
@@ -589,7 +613,7 @@ export default function NoteBoardView({ project }: Props) {
                     {board.notes.map((n) => (
                         <div
                             key={n.id}
-                            className="sticky-note"
+                            className={`sticky-note ${highlightId === n.id ? "highlight" : ""}`}
                             style={{
                                 left: n.x,
                                 top: n.y,

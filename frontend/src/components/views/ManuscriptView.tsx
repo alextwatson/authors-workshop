@@ -10,6 +10,7 @@ import {
     ReadScene,
     SetManuscriptOrder,
     SetParts,
+    SyncProgress,
     WriteChapter,
     WriteScene,
 } from "../../../wailsjs/go/main/App";
@@ -20,6 +21,9 @@ import { blurOnEnter } from "../../ui";
 
 interface Props {
     project: main.Project;
+    // A document to open on arrival, as "chapter:<file>" or "scene:<file>".
+    // Set by search results.
+    focusId?: string | null;
     // The chapter list is nested inside the sidebar menu: its reopen button
     // only shows once the menu itself is open.
     chromeVisible: boolean;
@@ -34,6 +38,7 @@ type DocRef = { kind: "chapter" | "scene"; filename: string };
 
 export default function ManuscriptView({
     project,
+    focusId,
     chromeVisible,
     focusMode,
     focus,
@@ -44,14 +49,21 @@ export default function ManuscriptView({
     const [parts, setParts] = useState<main.ManuscriptPart[]>([]);
     const [active, setActive] = useState<DocRef | null>(null);
     const [listOpen, setListOpen] = useState(true);
+    const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState("");
     const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+    // The manuscript word count this day started at, from progress.json.
+    const [dayStart, setDayStart] = useState<number | null>(null);
     const dragRef = useRef<{ kind: DocRef["kind"]; index: number } | null>(null);
+    const syncedOnce = useRef(false);
 
     const format = project.meta.manuscriptFormat || "md";
     const ext = format === "txt" ? ".txt" : ".md";
 
     useEffect(() => {
+        setLoaded(false);
+        setDayStart(null);
+        syncedOnce.current = false;
         Promise.all([ListChapters(project.path), ListScenes(project.path), ListParts(project.path)])
             .then(([chapterList, sceneList, partList]) => {
                 setChapters(chapterList);
@@ -64,11 +76,52 @@ export default function ManuscriptView({
                     SetParts(project.path, live).catch(() => {});
                 }
                 if (chapterList.length > 0) {
-                    setActive({ kind: "chapter", filename: chapterList[0].filename });
+                    // Functional update: a search may already have picked a
+                    // document while this load was in flight.
+                    setActive((cur) => cur ?? { kind: "chapter", filename: chapterList[0].filename });
                 }
+                setLoaded(true);
             })
             .catch((err) => setError(String(err)));
     }, [project.path, format]);
+
+    // Open the document a search result pointed at.
+    useEffect(() => {
+        if (!focusId) return;
+        const sep = focusId.indexOf(":");
+        const kind = focusId.slice(0, sep);
+        const filename = focusId.slice(sep + 1);
+        if (!filename || (kind !== "chapter" && kind !== "scene")) return;
+        setActive({ kind, filename });
+        setListOpen(true);
+    }, [focusId]);
+
+    // Everything under manuscript/ counts toward the goals: writing in a loose
+    // scene should register, and promoting one to a chapter shouldn't make the
+    // totals jump.
+    const totalWords =
+        chapters.reduce((sum, c) => sum + c.wordCount, 0) +
+        scenes.reduce((sum, s) => sum + s.wordCount, 0);
+
+    // Record the running total against today. Held back until the lists have
+    // loaded — syncing a total of 0 first would drag the day's starting count
+    // down to 0 and credit the whole manuscript to today. The first sync runs
+    // straight away so the meters appear with the rest of the list; later ones
+    // are debounced, since autosave would otherwise rewrite the file every
+    // second while the writer is mid-sentence.
+    useEffect(() => {
+        if (!loaded) return;
+        const timer = setTimeout(
+            () => {
+                syncedOnce.current = true;
+                SyncProgress(project.path, totalWords)
+                    .then((day) => setDayStart(day.start))
+                    .catch(() => {});
+            },
+            syncedOnce.current ? 1500 : 0
+        );
+        return () => clearTimeout(timer);
+    }, [loaded, totalWords, project.path]);
 
     function persistParts(next: main.ManuscriptPart[]) {
         setParts(next);
@@ -265,6 +318,9 @@ export default function ManuscriptView({
         />
     );
 
+    const dailyGoal = project.meta.dailyWordGoal || 0;
+    const totalGoal = project.meta.wordCountGoal || 0;
+
     return (
         <div className="manuscript">
             {listOpen && !focusMode && (
@@ -296,6 +352,20 @@ export default function ManuscriptView({
                             {scenes.map(docButton("scene"))}
                             {listDropEnd("scene", scenes.length)}
                         </>
+                    )}
+                    {loaded && (dailyGoal > 0 || totalGoal > 0) && (
+                        <div className="progress-block">
+                            {dailyGoal > 0 && dayStart !== null && (
+                                <Meter
+                                    label="Today"
+                                    value={Math.max(0, totalWords - dayStart)}
+                                    goal={dailyGoal}
+                                />
+                            )}
+                            {totalGoal > 0 && (
+                                <Meter label="Manuscript" value={totalWords} goal={totalGoal} />
+                            )}
+                        </div>
                     )}
                 </div>
             )}
@@ -346,6 +416,28 @@ export default function ManuscriptView({
                         </p>
                     </div>
                 )}
+            </div>
+        </div>
+    );
+}
+
+// A quiet progress bar for one of the project's word goals. Kept deliberately
+// plain — a count and a line, no streaks or badges.
+function Meter({ label, value, goal }: { label: string; value: number; goal: number }) {
+    const filled = Math.min(1, value / goal);
+    return (
+        <div className="meter">
+            <div className="meter-row">
+                <span>{label}</span>
+                <span className="meter-count">
+                    {value.toLocaleString()} / {goal.toLocaleString()}
+                </span>
+            </div>
+            <div className="meter-track">
+                <div
+                    className={`meter-fill ${value >= goal ? "done" : ""}`}
+                    style={{ width: `${filled * 100}%` }}
+                />
             </div>
         </div>
     );

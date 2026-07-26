@@ -124,6 +124,22 @@ export namespace main {
 	        this.before = source["before"];
 	    }
 	}
+	export class ProgressDay {
+	    date: string;
+	    start: number;
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProgressDay(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.date = source["date"];
+	        this.start = source["start"];
+	        this.total = source["total"];
+	    }
+	}
 	export class ProjectMeta {
 	    name: string;
 	    author: string;

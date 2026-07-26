@@ -13,6 +13,9 @@ import AtlasView from "../AtlasView";
 
 interface Props {
     project: main.Project;
+    // Where to land on arrival, set by search results: "codex:<file>" opens
+    // that entry, "atlas" switches to the map.
+    focusId?: string | null;
 }
 
 type Tab = "codex" | "atlas";
@@ -43,7 +46,7 @@ function groupByCategory(entries: EntryRef[]): { category: string; entries: Entr
     return names.map((category) => ({ category, entries: groups.get(category)! }));
 }
 
-export default function WorldBuildingView({ project }: Props) {
+export default function WorldBuildingView({ project, focusId }: Props) {
     const [tab, setTab] = useState<Tab>("codex");
     const [entries, setEntries] = useState<EntryRef[]>([]);
     const [active, setActive] = useState<string | null>(null);
@@ -63,10 +66,23 @@ export default function WorldBuildingView({ project }: Props) {
                     })
                 );
                 setEntries(refs);
-                if (refs.length > 0) setActive(refs[0].filename);
+                // Functional update: a search may already have picked an entry
+                // while this load was in flight.
+                if (refs.length > 0) setActive((cur) => cur ?? refs[0].filename);
             })
             .catch((err) => setError(String(err)));
     }, [project.path]);
+
+    // Land where a search result pointed.
+    useEffect(() => {
+        if (!focusId) return;
+        if (focusId === "atlas") {
+            setTab("atlas");
+        } else if (focusId.startsWith("codex:")) {
+            setTab("codex");
+            setActive(focusId.slice("codex:".length));
+        }
+    }, [focusId]);
 
     async function newEntry() {
         setError("");

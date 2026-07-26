@@ -17,6 +17,8 @@ import CharacterEditor, { OutlineMoment } from "../CharacterEditor";
 
 interface Props {
     project: main.Project;
+    // A character file to open on arrival, set by search results.
+    focusId?: string | null;
     onNavigate: (section: Section, focusId?: string | null) => void;
 }
 
@@ -26,7 +28,7 @@ function displayName(name: string, filename: string): string {
     return name.trim() || filename.replace(/\.json$/, "");
 }
 
-export default function CharactersView({ project, onNavigate }: Props) {
+export default function CharactersView({ project, focusId, onNavigate }: Props) {
     const [chars, setChars] = useState<CharRef[]>([]);
     const [moments, setMoments] = useState<OutlineMoment[]>([]);
     const [active, setActive] = useState<string | null>(null);
@@ -76,10 +78,17 @@ export default function CharactersView({ project, onNavigate }: Props) {
                     })
                 );
                 setChars(refs);
-                if (refs.length > 0) setActive(refs[0].filename);
+                // Functional update: a search may already have picked a sheet
+                // while this load was in flight.
+                if (refs.length > 0) setActive((cur) => cur ?? refs[0].filename);
             })
             .catch((err) => setError(String(err)));
     }, [project.path]);
+
+    // Open the sheet a search result pointed at.
+    useEffect(() => {
+        if (focusId) setActive(focusId);
+    }, [focusId]);
 
     async function newCharacter() {
         setError("");
