@@ -106,6 +106,9 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
     const markerRef = useRef<HTMLSpanElement>(null);
+    // A [start, end] selection to reapply after a Tab edit re-renders the
+    // controlled textarea (otherwise the caret would jump to the end).
+    const pendingSelRef = useRef<[number, number] | null>(null);
 
     useEffect(() => {
         read()
@@ -161,6 +164,65 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
     useEffect(() => {
         if (focusMode) textareaRef.current?.focus();
     }, [focusMode]);
+
+    // Restore the selection after a Tab edit updates the controlled value.
+    useLayoutEffect(() => {
+        const sel = pendingSelRef.current;
+        const ta = textareaRef.current;
+        if (sel && ta) {
+            ta.selectionStart = sel[0];
+            ta.selectionEnd = sel[1];
+            pendingSelRef.current = null;
+        }
+    });
+
+    // Commit a Tab-driven edit and remember where the selection should land.
+    function applyTabEdit(next: string, selStart: number, selEnd: number) {
+        setBody(next);
+        bodyRef.current = next;
+        setCaret(selEnd);
+        pendingSelRef.current = [selStart, selEnd];
+        scheduleSave();
+    }
+
+    // Tab inserts a tab (or indents the selected lines); Shift+Tab outdents.
+    // Without this, Tab would move focus out of the textarea instead.
+    function onBodyKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+        if (e.key !== "Tab") return;
+        e.preventDefault();
+        const ta = e.currentTarget;
+        const value = ta.value;
+        const start = ta.selectionStart;
+        const end = ta.selectionEnd;
+
+        // Plain caret, no selection: just drop a tab in.
+        if (!e.shiftKey && start === end) {
+            applyTabEdit(value.slice(0, start) + "\t" + value.slice(end), start + 1, start + 1);
+            return;
+        }
+
+        // Otherwise operate on every line the selection touches.
+        const from = value.lastIndexOf("\n", start - 1) + 1;
+        const before = value.slice(0, from);
+        const after = value.slice(end);
+        const lines = value.slice(from, end).split("\n");
+
+        if (e.shiftKey) {
+            let firstRemoved = 0;
+            let totalRemoved = 0;
+            const out = lines.map((line, i) => {
+                const m = line.match(/^(\t| {1,4})/);
+                const removed = m ? m[0].length : 0;
+                if (i === 0) firstRemoved = removed;
+                totalRemoved += removed;
+                return line.slice(removed);
+            });
+            applyTabEdit(before + out.join("\n") + after, Math.max(from, start - firstRemoved), end - totalRemoved);
+        } else {
+            const out = lines.map((line) => "\t" + line);
+            applyTabEdit(before + out.join("\n") + after, start + 1, end + lines.length);
+        }
+    }
 
     // Keep the dim overlay aligned with the textarea's own scroll position.
     function syncBackdropScroll() {
@@ -233,6 +295,7 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
                         scheduleSave();
                     }}
                     onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+                    onKeyDown={onBodyKeyDown}
                     onScroll={syncBackdropScroll}
                     onWheel={onUserScroll}
                     onFocus={() => setEditingTitle(false)}
@@ -287,11 +350,21 @@ function renderBackdrop(
         const cls = dim ? (active ? "seg active" : "seg dim") : "seg";
         if (marker && active) {
             const local = Math.max(0, Math.min(caret - s.start, text.length));
+            // The marker gives typewriter scrolling the caret line's offsetTop.
+            // On an empty line an empty span collapses (no line box) and its
+            // offsetTop drifts to the top/bottom, so seed it with a zero-width
+            // word joiner — harmless there since the line has nothing to wrap.
+            // On a non-empty line inject nothing: the line's own text supplies
+            // the box, and a stray char (absent from the textarea) would make
+            // the backdrop wrap differently and drift out of alignment.
+            const atLineStart = caret === 0 || body[caret - 1] === "\n";
+            const atLineEnd = caret >= body.length || body[caret] === "\n";
+            const emptyLine = atLineStart && atLineEnd;
             return (
                 <span className={cls} key={idx}>
                     {text.slice(0, local)}
                     <span className="caret-marker" ref={markerRef}>
-                        {"⁠"}
+                        {emptyLine ? "⁠" : ""}
                     </span>
                     {text.slice(local)}
                 </span>
