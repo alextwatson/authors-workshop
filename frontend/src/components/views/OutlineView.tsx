@@ -16,7 +16,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import DocEditor, { serializeDoc } from "../DocEditor";
-import { newId, nextNumberedFilename } from "../../docnames";
+import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
 import { blurOnEnter } from "../../ui";
 import {
     DocKind,
@@ -27,6 +27,7 @@ import {
     parseOutlines,
     serializeOutlines,
 } from "../../outline";
+import { itemTitle, trashItem } from "../../trashitems";
 
 interface Props {
     project: main.Project;
@@ -159,7 +160,7 @@ export default function OutlineView({ project, focusId }: Props) {
             ReadOutline(project.path),
             ListScenes(project.path),
             ListChapters(project.path),
-            ListTrash(),
+            ListTrash(project.path),
         ])
             .then(([json, sceneList, chapterList, trashList]) => {
                 const original = parseOutlines(json);
@@ -312,6 +313,17 @@ export default function OutlineView({ project, focusId }: Props) {
 
     function deleteGroup(id: string) {
         if (assigningId === id) setAssigningId(null);
+        const act = currentActive();
+        const index = act ? act.groups.findIndex((g) => g.id === id) : -1;
+        if (act && index >= 0) {
+            const group = act.groups[index];
+            trashItem(
+                project.path,
+                "outline-group",
+                itemTitle("outline-group", group.label || group.note),
+                { parent: act.id, index, item: group }
+            ).catch(() => {});
+        }
         mutateGroups((gs) => gs.filter((g) => g.id !== id));
     }
 
@@ -331,6 +343,15 @@ export default function OutlineView({ project, focusId }: Props) {
     // are untouched (same semantics as deleting a node from the spine).
     function deleteOutline(id: string) {
         if (outlinesRef.current.length <= 1) return;
+        const index = outlinesRef.current.findIndex((o) => o.id === id);
+        if (index >= 0) {
+            const outline = outlinesRef.current[index];
+            trashItem(project.path, "outline", itemTitle("outline", outline.name), {
+                parent: "",
+                index,
+                item: outline,
+            }).catch(() => {});
+        }
         applyOutlines((os) => os.filter((o) => o.id !== id));
         if (activeIdRef.current === id || active?.id === id) {
             selectOutline(outlinesRef.current[0].id);
@@ -476,6 +497,19 @@ export default function OutlineView({ project, focusId }: Props) {
     }
 
     function deleteNode(id: string) {
+        const act = currentActive();
+        const index = act ? act.nodes.findIndex((n) => n.id === id) : -1;
+        const node = index >= 0 ? act!.nodes[index] : null;
+        if (node && act) {
+            // Filed away before it goes, so a mis-click is recoverable from the
+            // Trash. A failure here must not block the delete itself.
+            trashItem(
+                project.path,
+                "outline-node",
+                itemTitle("outline-node", node.title || node.note),
+                { parent: act.id, index, item: node }
+            ).catch(() => {});
+        }
         mutate((ns) => ns.filter((n) => n.id !== id));
     }
 
@@ -483,7 +517,7 @@ export default function OutlineView({ project, focusId }: Props) {
         const [sceneList, chapterList, trashList] = await Promise.all([
             ListScenes(project.path),
             ListChapters(project.path),
-            ListTrash(),
+            ListTrash(project.path),
         ]);
         setScenes(sceneList);
         setChapters(chapterList);
@@ -517,7 +551,7 @@ export default function OutlineView({ project, focusId }: Props) {
         const item = findTrash(n.kind as DocKind, n.file);
         if (!item) return;
         try {
-            const restoredName = await RestoreTrashItem(item.id);
+            const { filename: restoredName } = await RestoreTrashItem(project.path, item.id);
             patchNode(n.id, { file: restoredName });
             await refreshLists();
         } catch (err) {
@@ -529,7 +563,7 @@ export default function OutlineView({ project, focusId }: Props) {
         const item = findTrash(kind, file);
         if (!item) return;
         try {
-            const restoredName = await RestoreTrashItem(item.id);
+            const { filename: restoredName } = await RestoreTrashItem(project.path, item.id);
             mutate((ns) =>
                 ns.map((node) =>
                     node.id === nodeId
@@ -675,7 +709,7 @@ export default function OutlineView({ project, focusId }: Props) {
                                 : WriteChapter(project.path, editing.file, content)
                         }
                         onSaved={(info) => updateDocList(editing, info)}
-                        fallbackTitle={editing.file.replace(/\.(md|txt)$/, "")}
+                        fallbackTitle={defaultDocTitle(editing.kind, editing.file)}
                     />
                 </div>
             </div>

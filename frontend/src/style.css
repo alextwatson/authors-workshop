@@ -481,10 +481,13 @@ button.primary:hover {
   color: var(--text);
   pointer-events: none;
   z-index: 0;
+  /* The textarea's 8px scrollbar gutter eats into its content width; pad the
+     backdrop by the same amount so both layers wrap identically. */
+  padding-right: 48px;
 }
 
 .editor {
-  overflow-y: auto;
+  overflow-y: scroll;
   background: transparent;
   border: none;
   border-radius: 0;
@@ -499,27 +502,26 @@ button.primary:hover {
   outline: none;
 }
 
-/* Keep the scrollbar hidden while typing (typewriter auto-scroll would
-   otherwise flash it on every wrapped line); reveal it only while the writer
-   is actively scrolling — see onUserScroll in DocEditor. */
-.editor {
-  scrollbar-width: none; /* Firefox */
-}
+/* Keep the scrollbar invisible while typing (typewriter auto-scroll would
+   otherwise flash it on every wrapped line); tint the thumb only while the
+   writer is actively scrolling — see onUserScroll in DocEditor. The gutter is
+   reserved permanently (overflow-y: scroll + a fixed width) so revealing the
+   thumb never re-wraps the text — the backdrop can't grow a scrollbar, so any
+   width change would drift the dim overlay out of alignment. */
 .editor::-webkit-scrollbar {
-  width: 0;
-}
-.editor-wrap.scrolling .editor {
-  scrollbar-width: thin;
-}
-.editor-wrap.scrolling .editor::-webkit-scrollbar {
   width: 8px;
 }
-.editor-wrap.scrolling .editor::-webkit-scrollbar-thumb {
-  background: var(--text);
-  opacity: 0.2;
+.editor::-webkit-scrollbar-track {
+  background: transparent;
+}
+.editor::-webkit-scrollbar-thumb {
+  background-color: transparent;
   border-radius: 4px;
   background-clip: padding-box;
   border: 2px solid transparent;
+}
+.editor-wrap.scrolling .editor::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--text) 25%, transparent);
 }
 
 /* Typewriter scrolling: leave room below the text so the last lines can

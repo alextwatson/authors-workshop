@@ -29,6 +29,10 @@ interface Props {
     // Outline objects this character's arc points can connect to.
     outlineMoments: OutlineMoment[];
     onJumpToOutline: (outlineId: string) => void;
+    // Called when a row is removed, so it can be filed in the Trash. The editor
+    // is deliberately given read/write rather than a project path, so the owner
+    // does the trashing.
+    onTrashRow?: (kind: "char-attr" | "char-arc", title: string, index: number, item: unknown) => void;
 }
 
 type SaveState = "idle" | "unsaved" | "saved" | "error";
@@ -45,6 +49,7 @@ export default function CharacterEditor({
     fallbackName,
     outlineMoments,
     onJumpToOutline,
+    onTrashRow,
 }: Props) {
     const [loaded, setLoaded] = useState(false);
     const [character, setCharacter] = useState<Character>(emptyCharacter);
@@ -132,6 +137,11 @@ export default function CharacterEditor({
     }
 
     function removeAttr(id: string) {
+        const index = charRef.current.attrs.findIndex((a) => a.id === id);
+        if (index >= 0) {
+            const attr = charRef.current.attrs[index];
+            onTrashRow?.("char-attr", `${attr.label || "attribute"}: ${attr.value}`, index, attr);
+        }
         update({ attrs: charRef.current.attrs.filter((a) => a.id !== id) });
     }
 
@@ -148,6 +158,10 @@ export default function CharacterEditor({
     }
 
     function removeArcPoint(id: string) {
+        const index = charRef.current.arc.findIndex((p) => p.id === id);
+        if (index >= 0) {
+            onTrashRow?.("char-arc", charRef.current.arc[index].text, index, charRef.current.arc[index]);
+        }
         update({ arc: charRef.current.arc.filter((p) => p.id !== id) });
     }
 

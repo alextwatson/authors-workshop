@@ -13,10 +13,13 @@ import (
 
 // ProjectMeta is the content of project.json at the root of a project folder.
 type ProjectMeta struct {
-	Name          string         `json:"name"`
-	Author        string         `json:"author"`
-	Description   string         `json:"description"`
-	WordCountGoal int            `json:"wordCountGoal"`
+	Name          string `json:"name"`
+	Author        string `json:"author"`
+	Description   string `json:"description"`
+	WordCountGoal int    `json:"wordCountGoal"`
+	// DailyWordGoal is the per-session word goal. The name (and JSON key) date
+	// from when it was a per-day goal backed by an on-disk progress log; the key
+	// is kept so existing project.json files load unchanged.
 	DailyWordGoal int            `json:"dailyWordGoal"`
 	CreatedAt     string         `json:"createdAt"`
 	UpdatedAt     string         `json:"updatedAt"`
@@ -226,17 +229,23 @@ func splitDoc(content, format string) (title, body string) {
 		if trimmed == "" {
 			continue
 		}
-		if normalizeFormat(format) == "txt" {
-			title = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
-			body = strings.TrimLeft(strings.Join(lines[i+1:], "\n"), "\n")
-			return title, body
+		isTxt := normalizeFormat(format) == "txt"
+		if !isTxt && !strings.HasPrefix(trimmed, "#") {
+			break
 		}
-		if strings.HasPrefix(trimmed, "#") {
-			title = strings.TrimSpace(strings.TrimLeft(trimmed, "# "))
-			body = strings.TrimLeft(strings.Join(lines[i+1:], "\n"), "\n")
-			return title, body
+		if isTxt {
+			// A txt title keeps a leading "#" — it's prose, not markdown.
+			title = trimmed
+		} else {
+			title = strings.TrimSpace(strings.TrimLeft(trimmed, "#"))
 		}
-		break
+		rest := lines[i+1:]
+		// Drop only the single blank separator serializeDoc writes, so blank
+		// lines the writer keeps at the top of the body survive.
+		if len(rest) > 0 && strings.TrimSpace(rest[0]) == "" {
+			rest = rest[1:]
+		}
+		return title, strings.Join(rest, "\n")
 	}
 	return "", content
 }

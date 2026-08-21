@@ -32,6 +32,14 @@ export function nextNumberedJson(
     return { filename: `${prefix}-${String(number).padStart(2, "0")}.json`, number };
 }
 
+// The title a manuscript doc falls back to when the writer leaves the field
+// blank: "chapter-03.md" → "Chapter 3". Unnumbered files keep their name stem.
+export function defaultDocTitle(kind: "chapter" | "scene", filename: string): string {
+    const m = filename.match(/(\d+)/);
+    if (!m) return filename.replace(/\.(md|txt)$/, "");
+    return `${kind === "chapter" ? "Chapter" : "Scene"} ${parseInt(m[1], 10)}`;
+}
+
 export function newId(): string {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }

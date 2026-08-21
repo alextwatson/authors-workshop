@@ -19,6 +19,7 @@ import {
     serializeAtlas,
 } from "../atlas";
 import { newId } from "../docnames";
+import { itemTitle, trashItem } from "../trashitems";
 import { blurOnEnter } from "../ui";
 
 interface Props {
@@ -242,6 +243,15 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
     }
 
     function deleteMap(id: string) {
+        const index = atlasRef.current.maps.findIndex((m) => m.id === id);
+        if (index >= 0) {
+            const map = atlasRef.current.maps[index];
+            trashItem(project.path, "map", itemTitle("map", map.name), {
+                parent: "",
+                index,
+                item: map,
+            }).catch(() => {});
+        }
         const remaining = atlasRef.current.maps.filter((m) => m.id !== id);
         mutate((a) => ({ ...a, maps: remaining }));
         if (id === activeMap?.id) setActiveId(remaining[0]?.id ?? null);
@@ -325,10 +335,28 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
         }));
     }
     function deletePin(id: string) {
+        const map = atlasRef.current.maps.find((m) => m.id === activeMapId);
+        const index = map ? map.pins.findIndex((p) => p.id === id) : -1;
+        if (map && index >= 0) {
+            trashItem(project.path, "pin", itemTitle("pin", map.pins[index].label), {
+                parent: map.id,
+                index,
+                item: map.pins[index],
+            }).catch(() => {});
+        }
         mutateMap((m) => ({ ...m, pins: m.pins.filter((p) => p.id !== id) }));
         setSelected(null);
     }
     function deleteRegion(id: string) {
+        const map = atlasRef.current.maps.find((m) => m.id === activeMapId);
+        const index = map ? map.regions.findIndex((r) => r.id === id) : -1;
+        if (map && index >= 0) {
+            trashItem(project.path, "region", itemTitle("region", map.regions[index].label), {
+                parent: map.id,
+                index,
+                item: map.regions[index],
+            }).catch(() => {});
+        }
         mutateMap((m) => ({ ...m, regions: m.regions.filter((r) => r.id !== id) }));
         setSelected(null);
     }

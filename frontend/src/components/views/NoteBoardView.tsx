@@ -17,6 +17,7 @@ import {
     StickyNote,
 } from "../../noteboard";
 import { newId } from "../../docnames";
+import { itemTitle, trashItem } from "../../trashitems";
 
 interface Props {
     project: main.Project;
@@ -287,6 +288,19 @@ export default function NoteBoardView({ project, focusId }: Props) {
     }
 
     function deleteNote(id: string) {
+        const board = boardRef.current;
+        const index = board.notes.findIndex((n) => n.id === id);
+        if (index >= 0) {
+            // The threads this note anchored go with it, so restoring the note
+            // can reconnect the ones whose other end is still there.
+            const note = board.notes[index];
+            const cut = board.threads.filter((t) => t.from === id || t.to === id);
+            trashItem(project.path, "note", itemTitle("note", note.text), {
+                parent: "",
+                index,
+                item: { note, threads: cut },
+            }).catch(() => {});
+        }
         mutate((b) => ({
             ...b,
             notes: b.notes.filter((n) => n.id !== id),
@@ -296,6 +310,19 @@ export default function NoteBoardView({ project, focusId }: Props) {
     }
 
     function deleteThread(id: string) {
+        const board = boardRef.current;
+        const index = board.threads.findIndex((t) => t.id === id);
+        if (index >= 0) {
+            const thread = board.threads[index];
+            const label = (noteId: string) =>
+                board.notes.find((n) => n.id === noteId)?.text.split("\n")[0] ?? "note";
+            trashItem(
+                project.path,
+                "thread",
+                itemTitle("thread", `${label(thread.from)} → ${label(thread.to)}`),
+                { parent: "", index, item: thread }
+            ).catch(() => {});
+        }
         mutate((b) => ({ ...b, threads: b.threads.filter((t) => t.id !== id) }));
         setSelThread(null);
     }

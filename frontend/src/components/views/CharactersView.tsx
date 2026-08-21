@@ -12,6 +12,7 @@ import { main } from "../../../wailsjs/go/models";
 import { emptyCharacter, parseCharacter, serializeCharacter } from "../../characters";
 import { nextNumberedJson } from "../../docnames";
 import { parseOutlines } from "../../outline";
+import { itemTitle, trashItem } from "../../trashitems";
 import { Section } from "../Sidebar";
 import CharacterEditor, { OutlineMoment } from "../CharacterEditor";
 
@@ -180,6 +181,13 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
                         fallbackName={active.replace(/\.json$/, "")}
                         outlineMoments={moments}
                         onJumpToOutline={(id) => onNavigate("outline", id)}
+                        onTrashRow={(kind, title, index, item) => {
+                            trashItem(project.path, kind, itemTitle(kind, title), {
+                                parent: active,
+                                index,
+                                item,
+                            }).catch(() => {});
+                        }}
                     />
                 ) : (
                     <div className="view">

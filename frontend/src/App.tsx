@@ -112,7 +112,7 @@ export default function App() {
                     <NoteBoardView project={project} focusId={focusId} />
                 ) : (
                     <div className="view">
-                        {section === "trash" && <TrashView />}
+                        {section === "trash" && <TrashView project={project} />}
                         {section === "settings" && (
                             <ProjectSettingsView project={project} onMetaSaved={(meta) => {
                                 setProject(main.Project.createFrom({ ...project, meta }));

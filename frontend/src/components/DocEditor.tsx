@@ -3,11 +3,21 @@ import { main } from "../../wailsjs/go/models";
 import { effectiveFocus, resolveFocusSettings } from "../focus";
 import { blurOnEnter } from "../ui";
 
+// Imperative escape hatch for the parent: drop any unsaved changes so the
+// flush-on-unmount save won't rewrite a file the parent is about to delete or
+// rename on disk (which would silently resurrect it).
+export interface DocEditorHandle {
+    discard: () => void;
+}
+
 interface Props {
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { title: string; wordCount: number }) => void;
+    // Title written to disk when the writer leaves the title field blank, so a
+    // document's first prose line can never be mistaken for its title.
     fallbackTitle: string;
+    handleRef?: React.MutableRefObject<DocEditorHandle | null>;
     // When on, every sentence but the one under the caret is dimmed and the
     // current line is kept vertically centered (typewriter scrolling).
     focusMode?: boolean;
@@ -64,9 +74,14 @@ export function parseDoc(content: string, format: string = "md"): { title: strin
         const trimmed = lines[i].trim();
         if (!trimmed) continue;
         if (format === "txt" || trimmed.startsWith("#")) {
+            const rest = lines.slice(i + 1);
+            // Drop only the single blank separator serializeDoc writes, so
+            // blank lines the writer keeps at the top of the body survive.
+            if (rest.length > 0 && rest[0].trim() === "") rest.shift();
             return {
-                title: trimmed.replace(/^#+\s*/, ""),
-                body: lines.slice(i + 1).join("\n").replace(/^\n+/, ""),
+                // A txt title keeps a leading "#" — it's prose, not markdown.
+                title: format === "txt" ? trimmed : trimmed.replace(/^#+\s*/, ""),
+                body: rest.join("\n"),
             };
         }
         break;
@@ -82,7 +97,7 @@ export function serializeDoc(title: string, body: string, format: string = "md")
 
 // A markdown document editor with a separate title field and debounced,
 // flush-on-unmount auto-save. Remount (via key) to switch documents.
-export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMode, focus: focusProp, format = "md" }: Props) {
+export default function DocEditor({ read, write, onSaved, fallbackTitle, handleRef, focusMode, focus: focusProp, format = "md" }: Props) {
     const focus = resolveFocusSettings(focusProp);
     // Which effects are active right now, folding in the "always" overrides.
     const eff = effectiveFocus(focus, !!focusMode);
@@ -125,10 +140,31 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
             window.clearTimeout(saveTimer.current);
             window.clearTimeout(scrollHideTimer.current);
             if (dirtyRef.current) {
-                write(serializeDoc(titleRef.current, bodyRef.current, format)).catch(() => {});
+                const t = titleRef.current.trim() || fallbackTitle;
+                const b = bodyRef.current;
+                write(serializeDoc(t, b, format))
+                    // Keep the chapter list's title/word count fresh even when
+                    // the save happened on the way out.
+                    .then(() => onSaved?.({ title: t, wordCount: countWords(b) }))
+                    .catch(() => {});
             }
         };
     }, []);
+
+    // Hand the parent a way to drop pending edits before it deletes or renames
+    // the file, so the flush above can't recreate it.
+    useEffect(() => {
+        if (!handleRef) return;
+        handleRef.current = {
+            discard: () => {
+                dirtyRef.current = false;
+                window.clearTimeout(saveTimer.current);
+            },
+        };
+        return () => {
+            handleRef.current = null;
+        };
+    }, [handleRef]);
 
     // A real scroll gesture (wheel/trackpad) reveals the scrollbar briefly;
     // programmatic typewriter scrolling never fires this, so it stays hidden.
@@ -140,13 +176,13 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
 
     async function saveNow() {
         window.clearTimeout(saveTimer.current);
-        const t = titleRef.current;
+        const t = titleRef.current.trim() || fallbackTitle;
         const b = bodyRef.current;
         try {
             await write(serializeDoc(t, b, format));
             dirtyRef.current = false;
             setSaveState("saved");
-            onSaved?.({ title: t.trim() || fallbackTitle, wordCount: countWords(b) });
+            onSaved?.({ title: t, wordCount: countWords(b) });
         } catch (err) {
             setSaveState("error");
             setError(String(err));
@@ -165,6 +201,15 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
         if (focusMode) textareaRef.current?.focus();
     }, [focusMode]);
 
+    // Re-run typewriter centering when the window changes size — the caret
+    // line's offset moves as the text re-wraps.
+    const [resizeTick, setResizeTick] = useState(0);
+    useEffect(() => {
+        const onResize = () => setResizeTick((t) => t + 1);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, []);
+
     // Restore the selection after a Tab edit updates the controlled value.
     useLayoutEffect(() => {
         const sel = pendingSelRef.current;
@@ -176,13 +221,40 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
         }
     });
 
-    // Commit a Tab-driven edit and remember where the selection should land.
-    function applyTabEdit(next: string, selStart: number, selEnd: number) {
-        setBody(next);
-        bodyRef.current = next;
+    // Commit a Tab-driven edit: replace [replaceStart, replaceEnd) with
+    // `insert` and land the selection on [selStart, selEnd]. Goes through
+    // execCommand where available so the edit joins the textarea's native undo
+    // history — committing via setState would wipe the undo stack.
+    function applyTabEdit(
+        ta: HTMLTextAreaElement,
+        replaceStart: number,
+        replaceEnd: number,
+        insert: string,
+        selStart: number,
+        selEnd: number
+    ) {
+        ta.setSelectionRange(replaceStart, replaceEnd);
+        let ok = false;
+        try {
+            ok = insert
+                ? document.execCommand("insertText", false, insert)
+                : document.execCommand("delete");
+        } catch {
+            ok = false;
+        }
+        if (ok) {
+            // execCommand fired the input event, so onChange has already
+            // committed the new value and scheduled the save.
+            ta.setSelectionRange(selStart, selEnd);
+        } else {
+            const value = ta.value;
+            const next = value.slice(0, replaceStart) + insert + value.slice(replaceEnd);
+            setBody(next);
+            bodyRef.current = next;
+            scheduleSave();
+        }
         setCaret(selEnd);
         pendingSelRef.current = [selStart, selEnd];
-        scheduleSave();
     }
 
     // Tab inserts a tab (or indents the selected lines); Shift+Tab outdents.
@@ -197,14 +269,12 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
 
         // Plain caret, no selection: just drop a tab in.
         if (!e.shiftKey && start === end) {
-            applyTabEdit(value.slice(0, start) + "\t" + value.slice(end), start + 1, start + 1);
+            applyTabEdit(ta, start, end, "\t", start + 1, start + 1);
             return;
         }
 
         // Otherwise operate on every line the selection touches.
         const from = value.lastIndexOf("\n", start - 1) + 1;
-        const before = value.slice(0, from);
-        const after = value.slice(end);
         const lines = value.slice(from, end).split("\n");
 
         if (e.shiftKey) {
@@ -217,10 +287,11 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
                 totalRemoved += removed;
                 return line.slice(removed);
             });
-            applyTabEdit(before + out.join("\n") + after, Math.max(from, start - firstRemoved), end - totalRemoved);
+            if (totalRemoved === 0) return; // nothing to outdent; keep undo untouched
+            applyTabEdit(ta, from, end, out.join("\n"), Math.max(from, start - firstRemoved), end - totalRemoved);
         } else {
             const out = lines.map((line) => "\t" + line);
-            applyTabEdit(before + out.join("\n") + after, start + 1, end + lines.length);
+            applyTabEdit(ta, from, end, out.join("\n"), start + 1, end + lines.length);
         }
     }
 
@@ -249,7 +320,7 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
         const max = ta.scrollHeight - ta.clientHeight;
         ta.scrollTop = Math.max(0, Math.min(target, max));
         syncBackdropScroll();
-    }, [caret, body, eff.typewriter, loaded]);
+    }, [caret, body, eff.typewriter, loaded, resizeTick]);
 
     if (error && !loaded) {
         return (
@@ -262,7 +333,9 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
 
     // Dim the title while the writer is down in the body (and the setting is on).
     const titleDimmed = eff.dimTitle && !editingTitle;
-    const showStatus = !eff.hideWordCount;
+    // A failed save always breaks through, even when focus mode hides the bar —
+    // otherwise a writer could lose work without ever seeing a warning.
+    const showStatus = !eff.hideWordCount || saveState === "error";
 
     return (
         <>
@@ -275,7 +348,16 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, focusMo
                     scheduleSave();
                 }}
                 onFocus={() => setEditingTitle(true)}
-                onBlur={() => setEditingTitle(false)}
+                onBlur={() => {
+                    setEditingTitle(false);
+                    // Saves fall back to the default title rather than writing
+                    // a blank one; mirror that in the field so screen and disk
+                    // agree.
+                    if (!title.trim()) {
+                        setTitle(fallbackTitle);
+                        titleRef.current = fallbackTitle;
+                    }
+                }}
                 onKeyDown={blurOnEnter}
                 placeholder="Title"
                 spellCheck

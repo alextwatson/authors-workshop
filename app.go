@@ -18,10 +18,9 @@ import (
 type App struct {
 	ctx context.Context
 
-	trashMu  sync.Mutex
-	trashDir string
-	trash    []TrashItem
-	trashSeq int
+	// The trash lives on disk inside each project; this only serializes the
+	// read-modify-write of a project's trash index.
+	trashMu sync.Mutex
 }
 
 func NewApp() *App {
