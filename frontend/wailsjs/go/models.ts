@@ -124,22 +124,6 @@ export namespace main {
 	        this.before = source["before"];
 	    }
 	}
-	export class ProgressDay {
-	    date: string;
-	    start: number;
-	    total: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ProgressDay(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.date = source["date"];
-	        this.start = source["start"];
-	        this.total = source["total"];
-	    }
-	}
 	export class ProjectMeta {
 	    name: string;
 	    author: string;
@@ -219,12 +203,30 @@ export namespace main {
 		}
 	}
 	
+	export class RestoreResult {
+	    kind: string;
+	    filename: string;
+	    content: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.filename = source["filename"];
+	        this.content = source["content"];
+	    }
+	}
 	export class TrashItem {
 	    id: string;
 	    kind: string;
 	    filename: string;
 	    title: string;
+	    deletedAt: string;
 	    projectPath: string;
+	    stored: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TrashItem(source);
@@ -236,7 +238,9 @@ export namespace main {
 	        this.kind = source["kind"];
 	        this.filename = source["filename"];
 	        this.title = source["title"];
+	        this.deletedAt = source["deletedAt"];
 	        this.projectPath = source["projectPath"];
+	        this.stored = source["stored"];
 	    }
 	}
 

@@ -130,7 +130,7 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
                     />
                 </label>
                 <label>
-                    Daily word goal
+                    Session word goal
                     <input
                         type="number"
                         min={0}

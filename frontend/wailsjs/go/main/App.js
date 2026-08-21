@@ -18,12 +18,20 @@ export function DeleteCodexEntry(arg1, arg2) {
   return window['go']['main']['App']['DeleteCodexEntry'](arg1, arg2);
 }
 
+export function DeleteItem(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['DeleteItem'](arg1, arg2, arg3, arg4);
+}
+
 export function DeleteScene(arg1, arg2) {
   return window['go']['main']['App']['DeleteScene'](arg1, arg2);
 }
 
-export function EmptyTrash() {
-  return window['go']['main']['App']['EmptyTrash']();
+export function DiscardTrashItem(arg1, arg2) {
+  return window['go']['main']['App']['DiscardTrashItem'](arg1, arg2);
+}
+
+export function EmptyTrash(arg1) {
+  return window['go']['main']['App']['EmptyTrash'](arg1);
 }
 
 export function ExportManuscript(arg1, arg2) {
@@ -102,8 +110,8 @@ export function ListScenes(arg1) {
   return window['go']['main']['App']['ListScenes'](arg1);
 }
 
-export function ListTrash() {
-  return window['go']['main']['App']['ListTrash']();
+export function ListTrash(arg1) {
+  return window['go']['main']['App']['ListTrash'](arg1);
 }
 
 export function LoadProject(arg1) {
@@ -158,8 +166,8 @@ export function ReadWorldFile(arg1, arg2) {
   return window['go']['main']['App']['ReadWorldFile'](arg1, arg2);
 }
 
-export function RestoreTrashItem(arg1) {
-  return window['go']['main']['App']['RestoreTrashItem'](arg1);
+export function RestoreTrashItem(arg1, arg2) {
+  return window['go']['main']['App']['RestoreTrashItem'](arg1, arg2);
 }
 
 export function SaveProjectMeta(arg1, arg2) {
@@ -176,10 +184,6 @@ export function SetManuscriptOrder(arg1, arg2, arg3) {
 
 export function SetParts(arg1, arg2) {
   return window['go']['main']['App']['SetParts'](arg1, arg2);
-}
-
-export function SyncProgress(arg1, arg2) {
-  return window['go']['main']['App']['SyncProgress'](arg1, arg2);
 }
 
 export function WriteAtlas(arg1, arg2) {

@@ -10,9 +10,13 @@ export function DeleteCharacter(arg1:string,arg2:string):Promise<void>;
 
 export function DeleteCodexEntry(arg1:string,arg2:string):Promise<void>;
 
+export function DeleteItem(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
+
 export function DeleteScene(arg1:string,arg2:string):Promise<void>;
 
-export function EmptyTrash():Promise<void>;
+export function DiscardTrashItem(arg1:string,arg2:string):Promise<void>;
+
+export function EmptyTrash(arg1:string):Promise<void>;
 
 export function ExportManuscript(arg1:string,arg2:string):Promise<string>;
 
@@ -52,7 +56,7 @@ export function ListParts(arg1:string):Promise<Array<main.ManuscriptPart>>;
 
 export function ListScenes(arg1:string):Promise<Array<main.ChapterInfo>>;
 
-export function ListTrash():Promise<Array<main.TrashItem>>;
+export function ListTrash(arg1:string):Promise<Array<main.TrashItem>>;
 
 export function LoadProject(arg1:string):Promise<main.Project>;
 
@@ -80,7 +84,7 @@ export function ReadScene(arg1:string,arg2:string):Promise<string>;
 
 export function ReadWorldFile(arg1:string,arg2:string):Promise<string>;
 
-export function RestoreTrashItem(arg1:string):Promise<string>;
+export function RestoreTrashItem(arg1:string,arg2:string):Promise<main.RestoreResult>;
 
 export function SaveProjectMeta(arg1:string,arg2:main.ProjectMeta):Promise<main.ProjectMeta>;
 
@@ -89,8 +93,6 @@ export function SetManuscriptFormat(arg1:string,arg2:string):Promise<main.Projec
 export function SetManuscriptOrder(arg1:string,arg2:string,arg3:Array<string>):Promise<void>;
 
 export function SetParts(arg1:string,arg2:Array<main.ManuscriptPart>):Promise<void>;
-
-export function SyncProgress(arg1:string,arg2:number):Promise<main.ProgressDay>;
 
 export function WriteAtlas(arg1:string,arg2:string):Promise<void>;
 
