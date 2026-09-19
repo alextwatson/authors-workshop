@@ -9,5 +9,8 @@
   "author": {
     "name": "",
     "email": "support@authorsworkshop.app"
+  },
+  "info": {
+    "productVersion": "1.0.0"
   }
 }
