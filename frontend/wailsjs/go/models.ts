@@ -58,6 +58,20 @@ export namespace main {
 	        this.message = source["message"];
 	    }
 	}
+	export class GitHubAccount {
+	    signedIn: boolean;
+	    login: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GitHubAccount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.signedIn = source["signedIn"];
+	        this.login = source["login"];
+	    }
+	}
 	export class GitHubLogin {
 	    userCode: string;
 	    verificationUri: string;
@@ -74,6 +88,26 @@ export namespace main {
 	        this.verificationUri = source["verificationUri"];
 	        this.deviceCode = source["deviceCode"];
 	        this.interval = source["interval"];
+	    }
+	}
+	export class GitHubRepo {
+	    name: string;
+	    fullName: string;
+	    private: boolean;
+	    cloneUrl: string;
+	    updatedAt: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new GitHubRepo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.fullName = source["fullName"];
+	        this.private = source["private"];
+	        this.cloneUrl = source["cloneUrl"];
+	        this.updatedAt = source["updatedAt"];
 	    }
 	}
 	export class GitState {

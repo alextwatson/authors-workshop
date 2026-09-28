@@ -10,10 +10,11 @@ import {
     GitLog,
     OpenURL,
     GitHubStartLogin,
-    GitHubPollLogin,
+    GitHubFinishLogin,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { blurOnEnter } from "../../ui";
+import GitHubCodePrompt from "../GitHubCodePrompt";
 
 // Optional, opt-in version control backed by the system `git` binary, framed for
 // writers rather than developers: "save a version" instead of commit, "back up
@@ -125,9 +126,11 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
         OpenURL(lg.verificationUri);
         setBusy(true);
         try {
-            const st = await GitHubPollLogin(projectPath, lg.deviceCode, lg.interval);
-            await load(st);
-            setMessage(`Signed in to GitHub${st.githubUser ? ` as ${st.githubUser}` : ""}.`);
+            // Signing in is account-level and knows nothing about this project, so
+            // refresh the project's own status separately afterwards.
+            const acct = await GitHubFinishLogin(lg.deviceCode, lg.interval);
+            await load(await GitStatus(projectPath));
+            setMessage(`Signed in to GitHub${acct.login ? ` as ${acct.login}` : ""}.`);
         } catch (err) {
             setError(String(err));
         } finally {
@@ -328,16 +331,7 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
                             <div className="settings-subhead">Back up to GitHub</div>
 
                             {login ? (
-                                // Device-flow prompt: confirm this code in the browser.
-                                <div className="git-banner info">
-                                    <span>
-                                        In your browser, enter this code to finish signing in:{" "}
-                                        <strong className="git-code">{login.userCode}</strong>
-                                    </span>
-                                    <button type="button" className="linklike" onClick={() => OpenURL(login.verificationUri)}>
-                                        Open GitHub again
-                                    </button>
-                                </div>
+                                <GitHubCodePrompt login={login} />
                             ) : !status.signedIn ? (
                                 <>
                                     <p className="subtitle">

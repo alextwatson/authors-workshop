@@ -16,8 +16,8 @@ import (
 // directory of files, so it maps directly onto a git repository. Rather than
 // pull in a Go git library, we shell out to the system `git` binary. GitHub
 // sign-in is handled in-app via the OAuth device flow (github.go); the resulting
-// token lives in git's own credential store (the macOS keychain), so both `git
-// push` and our GitHub API calls authenticate without prompting.
+// token lives in git's own credential store (the macOS keychain), so `git push`,
+// `git clone` and our GitHub API calls all authenticate without prompting.
 
 // GitState is a snapshot of a project's git status for the settings UI.
 type GitState struct {
@@ -41,6 +41,17 @@ type GitCommitInfo struct {
 	Message string `json:"message"`
 }
 
+// gitArgs prefixes "-C dir" only when a project path is given. The credential and
+// global-config plumbing runs with no project open (see github.go), and `git -C`
+// fails outright on a path that doesn't exist — so for those calls we let git use
+// the process working directory instead.
+func gitArgs(projectPath string, args []string) []string {
+	if projectPath == "" {
+		return args
+	}
+	return append([]string{"-C", projectPath}, args...)
+}
+
 // runGit runs git inside projectPath and returns its trimmed stdout. On failure
 // it returns an error carrying git's stderr, which holds the useful message
 // (e.g. "Please tell me who you are" or an auth failure).
@@ -49,7 +60,7 @@ func runGit(projectPath string, args ...string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("git is not installed or not on your PATH")
 	}
-	cmd := exec.Command(git, append([]string{"-C", projectPath}, args...)...)
+	cmd := exec.Command(git, gitArgs(projectPath, args)...)
 	// GUI apps have no terminal, so a credential/passphrase prompt would hang or
 	// fail with a confusing "Device not configured". Disable interactive prompts
 	// so auth problems surface as a clean error we can explain.
@@ -73,7 +84,7 @@ func runGitStdin(projectPath, stdin string, args ...string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("git is not installed or not on your PATH")
 	}
-	cmd := exec.Command(git, append([]string{"-C", projectPath}, args...)...)
+	cmd := exec.Command(git, gitArgs(projectPath, args)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	cmd.Stdin = strings.NewReader(stdin)
 	var out, errBuf bytes.Buffer
@@ -98,10 +109,11 @@ func (a *App) GitStatus(projectPath string) (GitState, error) {
 	}
 	st.Available = true
 	// A stored GitHub credential (from our device-flow sign-in, or any helper
-	// the user already configured) means we can push and call the API.
-	if login, token := githubCredentials(projectPath); token != "" {
+	// the user already configured) means we can push and call the API. It belongs
+	// to the computer rather than to this project, so it comes from one place.
+	if acct := currentAccount(); acct.SignedIn {
 		st.SignedIn = true
-		st.GitHubUser = login
+		st.GitHubUser = acct.Login
 	}
 	if _, err := os.Stat(filepath.Join(projectPath, ".git")); err != nil {
 		return st, nil // not a repo yet
@@ -220,10 +232,17 @@ func (a *App) GitClone(url string) (*Project, error) {
 	if parent == "" {
 		return nil, nil // user cancelled
 	}
+	ensureCredentialHelper("") // so a private https:// clone can use the stored token
 	name := repoFolderName(url)
 	dest := filepath.Join(parent, name)
 	if _, err := os.Stat(dest); err == nil {
-		return nil, fmt.Errorf("a folder named %q already exists there", name)
+		// Picking the same book twice is ordinary now that there's a repo list:
+		// if it's already on disk and it's one of ours, just open it.
+		meta, err := readProjectMeta(dest)
+		if err != nil {
+			return nil, fmt.Errorf("a folder named %q already exists there", name)
+		}
+		return &Project{Path: dest, Meta: meta}, nil
 	}
 	if _, err := runGit(parent, "clone", url, name); err != nil {
 		os.RemoveAll(dest) // git may leave a partial dir behind on a failed clone
@@ -232,7 +251,7 @@ func (a *App) GitClone(url string) (*Project, error) {
 	meta, err := readProjectMeta(dest)
 	if err != nil {
 		os.RemoveAll(dest) // not one of our projects — don't leave a stray clone behind
-		return nil, fmt.Errorf("that repository isn’t an Author's Workshop project: %w", err)
+		return nil, fmt.Errorf("that repository isn’t an Author's Workshop project, so the downloaded copy was removed: %w", err)
 	}
 	return &Project{Path: dest, Meta: meta}, nil
 }
@@ -288,44 +307,38 @@ func friendlyAuthError(err error) error {
 }
 
 // friendlyCloneError turns git clone's terse failures into a concrete next step.
-// The two that trip writers up most are using an HTTPS URL for a private repo
-// (this app can't show a sign-in prompt) and not having an SSH key on GitHub.
+// Cloning goes over https:// using the token from our in-app GitHub sign-in, so
+// the usual cause is a missing or expired sign-in — nothing to do with SSH keys.
+// The SSH branch survives only for someone who pastes a git@ address by hand.
 func friendlyCloneError(url string, err error) error {
 	msg := err.Error()
 	isSSH := strings.HasPrefix(url, "git@") || strings.HasPrefix(url, "ssh://")
 
 	switch {
-	// HTTPS auth: git wanted a username/password but can't prompt from a GUI app.
+	// Checked first: an SSH key failure also reports "Could not read from remote
+	// repository", which would otherwise fall into the not-found case below.
+	case isSSH && (strings.Contains(msg, "publickey") ||
+		strings.Contains(msg, "Host key verification failed")):
+		return fmt.Errorf("that address needs an SSH key this Mac doesn’t have. Use the https:// address instead, or sign in to GitHub and pick the book from your list.\n\n%s", msg)
+
+	// git wanted a username/password: no stored credential, or a stale one.
 	case strings.Contains(msg, "could not read Username") ||
 		strings.Contains(msg, "terminal prompts disabled") ||
 		strings.Contains(msg, "Authentication failed"):
-		return fmt.Errorf("couldn’t sign in to that repository. For a private repository, use an SSH URL like git@github.com:you/your-novel.git — this app can’t enter a password for an https:// URL. Make sure an SSH key for this Mac is added to your GitHub account.\n\n%s", msg)
-
-	// SSH key present but GitHub rejected it (not added, or no access to this repo).
-	case strings.Contains(msg, "Permission denied (publickey)") ||
-		strings.Contains(msg, "publickey"):
-		return fmt.Errorf("GitHub refused this Mac’s SSH key. Add the key to your GitHub account under Settings → SSH and GPG keys, and check that your account can access this repository.\n\n%s", msg)
-
-	// First-ever connection to a host whose key isn't in known_hosts yet.
-	case strings.Contains(msg, "Host key verification failed"):
-		return fmt.Errorf("couldn’t verify the server’s identity. Open Terminal and run “ssh -T git@github.com” once to confirm the connection, then try again.\n\n%s", msg)
+		return fmt.Errorf("couldn’t sign in to that repository. Sign in to GitHub and try again — your sign-in may have expired.\n\n%s", msg)
 
 	// Wrong URL, or a private repo this account can't see (GitHub hides which).
 	case strings.Contains(msg, "not found") ||
 		strings.Contains(msg, "does not exist") ||
 		strings.Contains(msg, "not read from remote repository"):
-		hint := "Check the URL is correct and that your GitHub account has access to it."
-		if !isSSH && strings.Contains(url, "github.com") {
-			hint = "Check the URL, and for a private repository use an SSH URL (git@github.com:you/your-novel.git) so this app can authenticate."
-		}
-		return fmt.Errorf("couldn’t find that repository. %s\n\n%s", hint, msg)
+		return fmt.Errorf("couldn’t find that repository. Check the address, and that the GitHub account you signed in with can open it.\n\n%s", msg)
 
 	// No network / bad host.
 	case strings.Contains(msg, "Could not resolve host") ||
 		strings.Contains(msg, "unable to access") ||
 		strings.Contains(msg, "Connection refused") ||
 		strings.Contains(msg, "Connection timed out"):
-		return fmt.Errorf("couldn’t reach the server. Check your internet connection and that the URL is correct.\n\n%s", msg)
+		return fmt.Errorf("couldn’t reach the server. Check your internet connection and that the address is correct.\n\n%s", msg)
 	}
 	return err
 }

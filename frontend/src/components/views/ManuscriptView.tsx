@@ -123,6 +123,12 @@ export default function ManuscriptView({
         setSessionStart(start);
     }, [loaded, totalWords, project.path]);
 
+    // Start a fresh session from the current count, without quitting the app.
+    function resetSession() {
+        sessionStarts.set(project.path, totalWords);
+        setSessionStart(totalWords);
+    }
+
     function persistParts(next: main.ManuscriptPart[]) {
         setParts(next);
         SetParts(project.path, next).catch((err) => setError(String(err)));
@@ -388,6 +394,7 @@ export default function ManuscriptView({
                                     label="This session"
                                     value={Math.max(0, totalWords - sessionStart)}
                                     goal={sessionGoal}
+                                    onReset={resetSession}
                                 />
                             )}
                             {totalGoal > 0 && (
@@ -452,22 +459,45 @@ export default function ManuscriptView({
 
 // A quiet progress bar for one of the project's word goals. Kept deliberately
 // plain — a count and a line, no streaks or badges.
-function Meter({ label, value, goal }: { label: string; value: number; goal: number }) {
+function Meter({
+    label,
+    value,
+    goal,
+    onReset,
+}: {
+    label: string;
+    value: number;
+    goal: number;
+    onReset?: () => void;
+}) {
     const filled = Math.min(1, value / goal);
     return (
         <div className="meter">
-            <div className="meter-row">
-                <span>{label}</span>
-                <span className="meter-count">
-                    {value.toLocaleString()} / {goal.toLocaleString()}
-                </span>
+            <div className="meter-body">
+                <div className="meter-row">
+                    <span>{label}</span>
+                    <span className="meter-count">
+                        {value.toLocaleString()} / {goal.toLocaleString()}
+                    </span>
+                </div>
+                <div className="meter-track">
+                    <div
+                        className={`meter-fill ${value >= goal ? "done" : ""}`}
+                        style={{ width: `${filled * 100}%` }}
+                    />
+                </div>
             </div>
-            <div className="meter-track">
-                <div
-                    className={`meter-fill ${value >= goal ? "done" : ""}`}
-                    style={{ width: `${filled * 100}%` }}
-                />
-            </div>
+            {onReset && (
+                <button
+                    type="button"
+                    className="meter-reset"
+                    title="Reset session count"
+                    aria-label="Reset session count"
+                    onClick={onReset}
+                >
+                    ↺
+                </button>
+            )}
         </div>
     );
 }

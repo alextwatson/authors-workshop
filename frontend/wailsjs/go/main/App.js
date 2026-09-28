@@ -50,12 +50,20 @@ export function GitCreateRepo(arg1) {
   return window['go']['main']['App']['GitCreateRepo'](arg1);
 }
 
-export function GitHubPollLogin(arg1, arg2, arg3) {
-  return window['go']['main']['App']['GitHubPollLogin'](arg1, arg2, arg3);
+export function GitHubFinishLogin(arg1, arg2) {
+  return window['go']['main']['App']['GitHubFinishLogin'](arg1, arg2);
+}
+
+export function GitHubListRepos() {
+  return window['go']['main']['App']['GitHubListRepos']();
 }
 
 export function GitHubStartLogin() {
   return window['go']['main']['App']['GitHubStartLogin']();
+}
+
+export function GitHubStatus() {
+  return window['go']['main']['App']['GitHubStatus']();
 }
 
 export function GitInit(arg1) {

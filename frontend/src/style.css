@@ -133,6 +133,69 @@ button.primary:hover {
   text-align: center;
 }
 
+/* "Open from GitHub": sign in, then pick a book from the account's repos. */
+.startup-github {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 420px;
+  max-width: 100%;
+}
+
+.startup-note {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.startup-repos {
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.startup-repos button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+}
+
+.startup-repos button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.startup-repos button.selected {
+  background: var(--accent-dim);
+}
+
+.startup-repos .repo-tag {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.startup-repos button.selected .repo-tag {
+  color: var(--text);
+}
+
 /* --- Workspace layout --- */
 
 .workspace {
@@ -1430,6 +1493,27 @@ button.primary:hover {
   border: 1px solid var(--border);
 }
 
+.git-code-prompt {
+  flex-direction: column;
+  text-align: center;
+  gap: 10px;
+}
+
+.git-code-prompt button {
+  margin-left: 0;
+}
+
+.git-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.git-code-row .git-code {
+  font-size: 18px;
+  padding: 4px 10px;
+}
+
 .linklike {
   border: none;
   background: none;
@@ -2672,6 +2756,33 @@ button.primary:hover {
 .meter-count {
   color: var(--text-faint);
   flex-shrink: 0;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meter-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.meter-reset {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font-size: 14px;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 6px;
+}
+
+.meter-reset:hover {
+  color: var(--accent);
+  background: var(--bg-hover);
 }
 
 .meter-track {

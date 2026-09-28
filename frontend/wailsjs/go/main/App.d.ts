@@ -26,9 +26,13 @@ export function GitCommit(arg1:string,arg2:string):Promise<main.GitState>;
 
 export function GitCreateRepo(arg1:string):Promise<main.GitState>;
 
-export function GitHubPollLogin(arg1:string,arg2:string,arg3:number):Promise<main.GitState>;
+export function GitHubFinishLogin(arg1:string,arg2:number):Promise<main.GitHubAccount>;
+
+export function GitHubListRepos():Promise<Array<main.GitHubRepo>>;
 
 export function GitHubStartLogin():Promise<main.GitHubLogin>;
+
+export function GitHubStatus():Promise<main.GitHubAccount>;
 
 export function GitInit(arg1:string):Promise<main.GitState>;
 
