@@ -16,10 +16,10 @@ import { main } from "../../../wailsjs/go/models";
 import { blurOnEnter } from "../../ui";
 import GitHubCodePrompt from "../GitHubCodePrompt";
 
-// Optional, opt-in version control backed by the system `git` binary, framed for
+// Optional, opt-in version control (git, built into the app), framed for
 // writers rather than developers: "save a version" instead of commit, "back up
 // to GitHub" instead of push. GitHub sign-in happens in-app via the OAuth device
-// flow; the token lives in git's keychain credential store, not in the app.
+// flow; the token lives in the app's own keychain item.
 
 // webURL turns a clone URL (https or git@) into a browsable repo page, or "".
 function webURL(remote: string): string {
@@ -161,17 +161,6 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
         } finally {
             setBusy(false);
         }
-    }
-
-    if (status && !status.available) {
-        return (
-            <>
-                <p className="subtitle">
-                    This feature needs Git, which isn’t installed on this computer. Once Git
-                    is installed, reopen this project to use it.
-                </p>
-            </>
-        );
     }
 
     const repoURL = status ? webURL(status.remoteUrl) : "";

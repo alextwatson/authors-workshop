@@ -1,8 +1,12 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
     ExportManuscript,
+    OpenURL,
     SaveProjectMeta,
     SetManuscriptFormat,
+    SupportURL,
+    Tip,
+    TipProducts,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { blurOnEnter } from "../../ui";
@@ -30,6 +34,29 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
     const [formatBusy, setFormatBusy] = useState(false);
     const [formatError, setFormatError] = useState("");
     const [exportMsg, setExportMsg] = useState("");
+    // Support: a Ko-fi link in the direct download, Apple tips in the App Store
+    // build. Each build returns only its own, so at most one shows.
+    const [supportURL, setSupportURL] = useState("");
+    const [tips, setTips] = useState<main.TipProduct[]>([]);
+    const [tipBusy, setTipBusy] = useState(false);
+    const [tipMsg, setTipMsg] = useState("");
+
+    useEffect(() => {
+        SupportURL().then(setSupportURL).catch(() => setSupportURL(""));
+        TipProducts().then(setTips).catch(() => setTips([]));
+    }, []);
+
+    async function tip(id: string) {
+        setTipBusy(true);
+        setTipMsg("");
+        try {
+            if (await Tip(id)) setTipMsg("Thank you — that means a lot. ☕");
+        } catch (err) {
+            setTipMsg(String(err));
+        } finally {
+            setTipBusy(false);
+        }
+    }
 
     const format = meta.manuscriptFormat || "md";
 
@@ -245,6 +272,29 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
             <CollapsibleSection title="Backup & version history">
                 <VersionControlSettings projectPath={project.path} />
             </CollapsibleSection>
+
+            {supportURL && (
+                <p className="support-note">
+                    Author’s Workshop is free. If it helps your writing, you can{" "}
+                    <button type="button" className="linklike" onClick={() => OpenURL(supportURL)}>
+                        ☕ buy me a coffee
+                    </button>
+                    .
+                </p>
+            )}
+            {!supportURL && tips.length > 0 && (
+                <div className="support-note">
+                    <p>Author’s Workshop is free. If it helps your writing, you can leave a tip.</p>
+                    <div className="support-tips">
+                        {tips.map((t) => (
+                            <button key={t.id} type="button" disabled={tipBusy} onClick={() => tip(t.id)}>
+                                {t.title} · {t.price}
+                            </button>
+                        ))}
+                    </div>
+                    {tipMsg && <p>{tipMsg}</p>}
+                </div>
+            )}
         </>
     );
 }

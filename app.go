@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -29,6 +31,7 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	startTips()
 }
 
 // CreateProject asks the user where to create a new project, then scaffolds
@@ -65,6 +68,7 @@ func (a *App) CreateProject(name string) (*Project, error) {
 	if err := scaffoldProject(dir, meta); err != nil {
 		return nil, fmt.Errorf("could not create project: %w", err)
 	}
+	rememberFolder(dir)
 	return &Project{Path: dir, Meta: meta}, nil
 }
 
@@ -80,12 +84,21 @@ func (a *App) OpenProject() (*Project, error) {
 	if dir == "" {
 		return nil, nil
 	}
-	return a.LoadProject(dir)
+	p, err := a.LoadProject(dir)
+	if err == nil {
+		rememberFolder(dir)
+	}
+	return p, err
 }
 
-// LoadProject reads a project from a known path (e.g. a recent-projects list).
+// LoadProject reads a project from a known path (e.g. a recent-projects list),
+// first re-opening sandbox access to it if it was picked in an earlier session.
 func (a *App) LoadProject(projectPath string) (*Project, error) {
+	unlockFolder(projectPath)
 	meta, err := readProjectMeta(projectPath)
+	if errors.Is(err, fs.ErrPermission) {
+		return nil, fmt.Errorf("macOS needs your permission to open this folder again. Use “Open Project” and choose it once more")
+	}
 	if err != nil {
 		return nil, err
 	}

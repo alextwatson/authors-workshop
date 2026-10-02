@@ -111,7 +111,6 @@ export namespace main {
 	    }
 	}
 	export class GitState {
-	    available: boolean;
 	    isRepo: boolean;
 	    branch: string;
 	    hasRemote: boolean;
@@ -129,7 +128,6 @@ export namespace main {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.available = source["available"];
 	        this.isRepo = source["isRepo"];
 	        this.branch = source["branch"];
 	        this.hasRemote = source["hasRemote"];
@@ -251,6 +249,22 @@ export namespace main {
 	        this.kind = source["kind"];
 	        this.filename = source["filename"];
 	        this.content = source["content"];
+	    }
+	}
+	export class TipProduct {
+	    id: string;
+	    title: string;
+	    price: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TipProduct(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.price = source["price"];
 	    }
 	}
 	export class TrashItem {

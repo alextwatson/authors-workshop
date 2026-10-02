@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Mac App Store build only (appstore.sh). The direct download isn't sandboxed. -->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key>
+    <true/>
+    <!-- GitHub sign-in, backup and the App Store tip jar -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+    <!-- Project folders, exports and map images the writer picks in a dialog -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+    <!-- Reopening those folders after a relaunch (folders.go) -->
+    <key>com.apple.security.files.bookmarks.app-scope</key>
+    <true/>
+    <key>com.apple.application-identifier</key>
+    <string>X3UVKT2D2Q.com.authorsworkshop</string>
+    <key>com.apple.developer.team-identifier</key>
+    <string>X3UVKT2D2Q</string>
+</dict>
+</plist>

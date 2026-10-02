@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"time"
 )
@@ -17,9 +16,10 @@ import (
 // In-app GitHub sign-in via the OAuth device flow — the same mechanism the gh
 // CLI uses, and the one GitHub provides for native apps that can hold no client
 // secret and run no server. The writer never types a password into the app: they
-// confirm a short code in their browser, and GitHub hands us a token. We hand
-// that token to git's own credential store (the macOS keychain), so `git push`,
-// `git clone` and the GitHub API all authenticate without any further prompting.
+// confirm a short code in their browser, and GitHub hands us a token. We keep
+// that token in the app's own macOS keychain item (keychain_darwin.go), and hand
+// it to go-git and the GitHub API, so cloning, backing up and the repository
+// list all authenticate without any further prompting.
 //
 // Nothing here takes a project path. The credential belongs to the computer, not
 // to one book, so the startup screen can sign in before any project exists.
@@ -37,8 +37,8 @@ func githubClientID() string {
 	return githubClientIDConst
 }
 
-// credentialSentinel is the username git stores when GitHub's API didn't tell us
-// the real login. It's a working credential, but not a name to show anyone.
+// credentialSentinel is the username stored when GitHub's API didn't tell us the
+// real login. It's a working credential, but not a name to show anyone.
 const credentialSentinel = "x-access-token"
 
 var httpClient = &http.Client{Timeout: 20 * time.Second}
@@ -95,7 +95,7 @@ func (a *App) GitHubStartLogin() (GitHubLogin, error) {
 }
 
 // GitHubFinishLogin waits for the user to authorize the device code in their
-// browser, then stores the resulting token in git's credential store. It blocks
+// browser, then stores the resulting token in the keychain. It blocks
 // until GitHub responds, the code expires, or a ~15-minute safety timeout
 // elapses. Wails dispatches every frontend call on its own goroutine, so this
 // blocking wait doesn't hold up autosave or anything else.
@@ -104,7 +104,7 @@ func (a *App) GitHubFinishLogin(deviceCode string, interval int) (GitHubAccount,
 	if err != nil {
 		return GitHubAccount{}, err
 	}
-	if err := storeCredentials("", githubAPIUser(token), token); err != nil {
+	if err := storeCredentials(githubAPIUser(token), token); err != nil {
 		return GitHubAccount{}, fmt.Errorf("signed in, but couldn’t save your GitHub credential: %w", err)
 	}
 	return currentAccount(), nil
@@ -119,7 +119,7 @@ func (a *App) GitHubStatus() (GitHubAccount, error) {
 // GitHubListRepos returns the signed-in account's repositories, most recently
 // updated first, for the "open from GitHub" picker.
 func (a *App) GitHubListRepos() ([]GitHubRepo, error) {
-	_, token := githubCredentials("")
+	_, token := githubCredentials()
 	if token == "" {
 		return nil, fmt.Errorf("sign in to GitHub first")
 	}
@@ -135,7 +135,7 @@ func (a *App) GitHubListRepos() ([]GitHubRepo, error) {
 	if status == http.StatusUnauthorized {
 		// The stored token was revoked on github.com. Clear it, so the next screen
 		// offers a fresh sign-in instead of failing this way forever.
-		eraseCredentials("")
+		eraseCredentials()
 		return nil, fmt.Errorf("your GitHub sign-in has expired — please sign in again")
 	}
 	if status != http.StatusOK {
@@ -170,7 +170,7 @@ func (a *App) GitCreateRepo(projectPath string) (GitState, error) {
 	if _, err := os.Stat(filepath.Join(projectPath, ".git")); err != nil {
 		return GitState{}, fmt.Errorf("turn on version history before backing up to GitHub")
 	}
-	_, token := githubCredentials("")
+	_, token := githubCredentials()
 	if token == "" {
 		return GitState{}, fmt.Errorf("sign in to GitHub first")
 	}
@@ -247,9 +247,9 @@ func pollForToken(deviceCode string, interval int) (string, error) {
 	return "", fmt.Errorf("sign-in timed out — please try again")
 }
 
-// currentAccount describes whatever credential git has stored for github.com.
+// currentAccount describes the GitHub credential stored in the keychain.
 func currentAccount() GitHubAccount {
-	login, token := githubCredentials("")
+	login, token := githubCredentials()
 	if token == "" {
 		return GitHubAccount{}
 	}
@@ -259,58 +259,26 @@ func currentAccount() GitHubAccount {
 	return GitHubAccount{SignedIn: true, Login: login}
 }
 
-// githubCredentials asks git for a stored github.com credential, returning the
-// username and token (password). Empty token means "not signed in". With
-// interactive prompts disabled, this never blocks — it just reports what's
-// already stored in a credential helper. dir may be "" when no project is open.
-func githubCredentials(dir string) (login, token string) {
-	out, _ := runGitStdin(dir, "protocol=https\nhost=github.com\n\n", "credential", "fill")
-	for _, line := range strings.Split(out, "\n") {
-		if v, ok := strings.CutPrefix(line, "username="); ok {
-			login = v
-		} else if v, ok := strings.CutPrefix(line, "password="); ok {
-			token = v
-		}
-	}
+// githubCredentials returns the stored username and token. An empty token means
+// "not signed in".
+func githubCredentials() (login, token string) {
+	login, token, _ = keychainRead()
 	return login, token
 }
 
-// storeCredentials saves a github.com token into git's credential store so
-// future pushes and clones authenticate silently. On macOS it makes sure a
-// keychain helper is configured first, since a git install may have none.
-func storeCredentials(dir, login, token string) error {
-	ensureCredentialHelper(dir)
+// storeCredentials saves the GitHub token to the keychain, replacing any older
+// one, so future clones and backups authenticate silently.
+func storeCredentials(login, token string) error {
 	if login == "" {
 		login = credentialSentinel
 	}
-	in := fmt.Sprintf("protocol=https\nhost=github.com\nusername=%s\npassword=%s\n\n", login, token)
-	_, err := runGitStdin(dir, in, "credential", "approve")
-	return err
+	return keychainWrite(login, token)
 }
 
-// eraseCredentials drops the stored github.com credential, so a token that
-// GitHub no longer accepts doesn't leave the user stuck "signed in" to an
-// account that fails every request.
-func eraseCredentials(dir string) {
-	in := "protocol=https\nhost=github.com\n"
-	if login, _ := githubCredentials(dir); login != "" {
-		in += "username=" + login + "\n"
-	}
-	runGitStdin(dir, in+"\n", "credential", "reject")
-}
-
-// ensureCredentialHelper configures git's macOS keychain credential helper if
-// the user hasn't got one, so storeCredentials has somewhere to persist to. The
-// check deliberately covers every scope rather than just --global: Xcode's
-// system gitconfig already sets osxkeychain on most Macs, and writing our own
-// copy over the top of it would be redundant.
-func ensureCredentialHelper(dir string) {
-	if goruntime.GOOS != "darwin" {
-		return
-	}
-	if out, _ := runGit(dir, "config", "--get", "credential.helper"); strings.TrimSpace(out) == "" {
-		runGit(dir, "config", "--global", "credential.helper", "osxkeychain")
-	}
+// eraseCredentials drops the stored token, so one GitHub no longer accepts
+// doesn't leave the user stuck "signed in" to an account that fails every request.
+func eraseCredentials() {
+	keychainErase()
 }
 
 // githubAPI performs an authenticated GitHub REST call and returns the raw body

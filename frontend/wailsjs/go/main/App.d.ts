@@ -98,6 +98,12 @@ export function SetManuscriptOrder(arg1:string,arg2:string,arg3:Array<string>):P
 
 export function SetParts(arg1:string,arg2:Array<main.ManuscriptPart>):Promise<void>;
 
+export function SupportURL():Promise<string>;
+
+export function Tip(arg1:string):Promise<boolean>;
+
+export function TipProducts():Promise<Array<main.TipProduct>>;
+
 export function WriteAtlas(arg1:string,arg2:string):Promise<void>;
 
 export function WriteChapter(arg1:string,arg2:string,arg3:string):Promise<void>;

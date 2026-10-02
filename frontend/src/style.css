@@ -1361,6 +1361,27 @@ button.primary:hover {
   margin-top: 8px;
 }
 
+.support-note {
+  margin-top: 48px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+
+.support-note .linklike {
+  font-size: inherit;
+}
+
+.support-note .linklike:hover {
+  color: var(--accent);
+}
+
+.support-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
 .export-buttons {
   display: flex;
   flex-wrap: wrap;

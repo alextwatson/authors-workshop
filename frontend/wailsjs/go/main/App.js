@@ -194,6 +194,18 @@ export function SetParts(arg1, arg2) {
   return window['go']['main']['App']['SetParts'](arg1, arg2);
 }
 
+export function SupportURL() {
+  return window['go']['main']['App']['SupportURL']();
+}
+
+export function Tip(arg1) {
+  return window['go']['main']['App']['Tip'](arg1);
+}
+
+export function TipProducts() {
+  return window['go']['main']['App']['TipProducts']();
+}
+
 export function WriteAtlas(arg1, arg2) {
   return window['go']['main']['App']['WriteAtlas'](arg1, arg2);
 }

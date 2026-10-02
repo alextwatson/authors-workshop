@@ -28,7 +28,7 @@ There is no test suite.
 
 **The user runs and tests the app themselves and gives feedback — don't launch it.** This is a native macOS desktop app; there's no automated way to drive its window, and full-screen screenshots are intrusive. Verify your changes with the build/type-check commands above (or `./dev.sh`), then hand off to the user to try it. To launch it yourself only if explicitly asked: `wails dev` (hot-reload) or `open build/bin/authors-workshop.app` after a `wails build`.
 
-Requires Go 1.23+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`).
+Requires Go 1.25+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`).
 
 ### Releasing a downloadable Mac build
 
@@ -44,6 +44,12 @@ Notes:
 - Zip with `ditto` (not `zip`) to preserve the `.app` bundle structure; the asset must keep the name `authors-workshop-mac.zip`.
 - Developer ID is for direct download only. The Mac App Store needs a separate sandboxed build signed with the Apple Distribution cert — not set up yet.
 - Publishing needs `gh` authenticated (`gh auth login`); the zip and `build/bin` are gitignored, so the binary lives only on the Release, never in git.
+
+### Building for the Mac App Store
+
+`./appstore.sh` builds with `-tags appstore`, embeds `build/darwin/embedded.provisionprofile` (gitignored — download the Mac App Store profile for `com.authorsworkshop` from the developer portal), signs with the Apple Distribution cert and `build/darwin/appstore.entitlements` (sandbox, network client, user-selected files, bookmarks), and packages `build/bin/authors-workshop.pkg` with the Mac Installer Distribution cert. Upload the `.pkg` with Apple's Transporter app.
+
+The `appstore` build tag switches support: `support.go` / `support_appstore.go` (Ko-fi link only in the direct download — Apple forbids outside payment links), and `tips_appstore.go` / `tips_other.go` (StoreKit 1 tip jar only in the App Store build, product IDs in `tips.go`, which must match App Store Connect). Both variants bind the same methods, so the frontend just shows whichever returns something. After touching tagged files, `go vet -tags appstore ./...` too.
 
 ## Architecture
 
@@ -80,6 +86,13 @@ Conventions that recur across the backend:
 - **Missing files return defaults, not errors**: e.g. `ReadOutline` returns `defaultOutline` if the file doesn't exist yet. Reads should generally treat `os.IsNotExist` as "empty/default".
 - **JSON blobs are opaque to Go**: outline, character, codex, and atlas contents are read/written as raw strings; their schema lives entirely in the frontend (`outline.ts`, `characters.ts`, `codex.ts`, `atlas.ts`). Go only parses enough to extract a display title when trashing.
 - **Manuscript format is md or txt**: `splitDoc`/`serializeDoc` (mirrored by `parseDoc`/`serializeDoc` in `DocEditor.tsx`) handle both — markdown uses a `# ` title heading, plain text the first line. `SetManuscriptFormat` converts the whole manuscript at once: it rewrites + renames every chapter/scene file and remaps the filename references stored in `order.json` (Go struct) and `outline.json` (opaque — patched by quoted-string replace). `ExportManuscript` stitches chapters into one file in either format, independent of how they're stored.
+
+### Version control, GitHub, and the sandbox
+
+The app is built to run inside the Mac App Store sandbox, which can't launch other programs and only reaches folders the user picked. So:
+- **Git runs in-process via go-git** (`git.go`), never the system `git` binary — writers don't need git installed. go-git can't merge, so `GitPull` only fast-forwards and refuses up front if there are uncommitted changes (go-git moves the branch before updating files, so a half-finished pull would corrupt the working tree).
+- **The GitHub token lives in the app's own keychain item** (`keychain_darwin.go`, Security framework via cgo), not git's credential helper. `authFor` only hands it to `https://github.com` remotes.
+- **Project folders get security-scoped bookmarks** (`folders.go`, `bookmark_darwin.go`, Foundation via cgo) whenever one is picked — create, open, clone — saved to `bookmarks.json` in the user config dir (inside the app container when sandboxed). `LoadProject` unlocks a folder through its bookmark before reading, which is what lets the recent-projects list work after a relaunch. Any new code path that has the user pick a project folder should call `rememberFolder`.
 
 ### Trash (`trash.go`)
 
