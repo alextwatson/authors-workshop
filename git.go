@@ -162,6 +162,7 @@ func (a *App) GitClone(remoteURL string) (*Project, error) {
 	}
 	parent, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:                "Choose where to clone the project",
+		DefaultDirectory:     booksFolder(),
 		CanCreateDirectories: true,
 	})
 	if err != nil {
@@ -169,6 +170,9 @@ func (a *App) GitClone(remoteURL string) (*Project, error) {
 	}
 	if parent == "" {
 		return nil, nil // user cancelled
+	}
+	if err := checkNotInsideBook(parent); err != nil {
+		return nil, err
 	}
 	name := repoFolderName(remoteURL)
 	dest := filepath.Join(parent, name)

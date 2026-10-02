@@ -43,6 +43,7 @@ func (a *App) CreateProject(name string) (*Project, error) {
 	}
 	parent, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title:                "Choose where to create your project",
+		DefaultDirectory:     booksFolder(),
 		CanCreateDirectories: true,
 	})
 	if err != nil {
@@ -50,6 +51,9 @@ func (a *App) CreateProject(name string) (*Project, error) {
 	}
 	if parent == "" {
 		return nil, nil
+	}
+	if err := checkNotInsideBook(parent); err != nil {
+		return nil, err
 	}
 	dir := filepath.Join(parent, slugify(name))
 	if _, err := os.Stat(dir); err == nil {

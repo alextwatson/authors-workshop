@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"sync"
 )
@@ -93,6 +95,31 @@ func unlockFolder(path string) {
 		if fresh := createBookmark(resolved); fresh != nil {
 			m[path] = fresh
 			saveBookmarks(m)
+		}
+	}
+}
+
+// booksFolder is where the "create" and "clone" pickers start: the writer's
+// real Documents folder (user.Current, not the sandbox container's home). Left
+// to itself the picker reopens wherever it was last — usually inside the book
+// that's open — which is how one book ends up nested in another.
+func booksFolder() string {
+	if u, err := user.Current(); err == nil && u.HomeDir != "" {
+		return filepath.Join(u.HomeDir, "Documents")
+	}
+	return ""
+}
+
+// checkNotInsideBook refuses a destination folder that is a book, or is inside
+// one: the new book's files would land in the other book's folder — and in its
+// version history and GitHub backup, if it has them.
+func checkNotInsideBook(parent string) error {
+	for dir := filepath.Clean(parent); ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, projectFile)); err == nil {
+			return fmt.Errorf("that folder is inside your book “%s”. Choose a folder outside it — Documents works well", filepath.Base(dir))
+		}
+		if dir == filepath.Dir(dir) {
+			return nil
 		}
 	}
 }

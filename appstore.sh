@@ -33,6 +33,16 @@ WAILS="$(command -v wails || echo "$(go env GOPATH)/bin/wails")"
 echo "── Build (universal, App Store) ──"
 "$WAILS" build -clean -platform darwin/universal -tags appstore
 
+echo "── Icon (every size) ──"
+# Wails' icon only has the @2x sizes; App Store validation needs the 1x ones too.
+ICONSET="$(mktemp -d)/iconfile.iconset"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+    sips -z $size $size build/appicon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) build/appicon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns -o "$APP/Contents/Resources/iconfile.icns" "$ICONSET"
+
 echo "── Sign (sandboxed) ──"
 cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
 codesign --force --timestamp --sign "$APP_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"

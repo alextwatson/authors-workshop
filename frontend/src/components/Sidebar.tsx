@@ -1,3 +1,5 @@
+import SupportTip from "./SupportTip";
+
 export type Section =
     | "manuscript"
     | "outline"
@@ -51,6 +53,7 @@ export default function Sidebar({
                     </button>
                 ))}
             </nav>
+            <SupportTip />
             <div className="footer">
                 <button
                     className={active === "trash" ? "active" : ""}

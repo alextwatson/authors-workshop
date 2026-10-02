@@ -1,16 +1,13 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
     ExportManuscript,
-    OpenURL,
     SaveProjectMeta,
     SetManuscriptFormat,
-    SupportURL,
-    Tip,
-    TipProducts,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { blurOnEnter } from "../../ui";
 import { resolveFocusSettings } from "../../focus";
+import { DEFAULT_TEXT_SCALE, TEXT_SCALES, loadTextScale, saveTextScale, stepTextScale } from "../../textsize";
 import VersionControlSettings from "./VersionControlSettings";
 
 interface Props {
@@ -34,30 +31,12 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
     const [formatBusy, setFormatBusy] = useState(false);
     const [formatError, setFormatError] = useState("");
     const [exportMsg, setExportMsg] = useState("");
-    // Support: a Ko-fi link in the direct download, Apple tips in the App Store
-    // build. Each build returns only its own, so at most one shows.
-    const [supportURL, setSupportURL] = useState("");
-    const [tips, setTips] = useState<main.TipProduct[]>([]);
-    const [tipBusy, setTipBusy] = useState(false);
-    const [tipMsg, setTipMsg] = useState("");
+    const [textScale, setTextScale] = useState(loadTextScale);
 
-    useEffect(() => {
-        SupportURL().then(setSupportURL).catch(() => setSupportURL(""));
-        TipProducts().then(setTips).catch(() => setTips([]));
-    }, []);
-
-    async function tip(id: string) {
-        setTipBusy(true);
-        setTipMsg("");
-        try {
-            if (await Tip(id)) setTipMsg("Thank you — that means a lot. ☕");
-        } catch (err) {
-            setTipMsg(String(err));
-        } finally {
-            setTipBusy(false);
-        }
+    function changeTextScale(next: number) {
+        setTextScale(next);
+        saveTextScale(next);
     }
-
     const format = meta.manuscriptFormat || "md";
 
     async function changeFormat(next: string) {
@@ -166,6 +145,35 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
                         onKeyDown={blurOnEnter}
                     />
                 </label>
+                <div className="text-size-row">
+                    <span>Text size (whole app)</span>
+                    <div className="text-size-control">
+                        <button
+                            type="button"
+                            aria-label="Smaller text"
+                            disabled={textScale === TEXT_SCALES[0]}
+                            onClick={() => changeTextScale(stepTextScale(textScale, -1))}
+                        >
+                            A−
+                        </button>
+                        <button
+                            type="button"
+                            className="linklike text-size-value"
+                            title="Reset to the default size"
+                            onClick={() => changeTextScale(DEFAULT_TEXT_SCALE)}
+                        >
+                            {Math.round(textScale * 100)}%
+                        </button>
+                        <button
+                            type="button"
+                            aria-label="Larger text"
+                            disabled={textScale === TEXT_SCALES[TEXT_SCALES.length - 1]}
+                            onClick={() => changeTextScale(stepTextScale(textScale, 1))}
+                        >
+                            A+
+                        </button>
+                    </div>
+                </div>
                 <div className={`save-status ${saveState}`}>
                     {saveState === "saving" && "Saving…"}
                     {saveState === "saved" && "Saved"}
@@ -272,29 +280,6 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
             <CollapsibleSection title="Backup & version history">
                 <VersionControlSettings projectPath={project.path} />
             </CollapsibleSection>
-
-            {supportURL && (
-                <p className="support-note">
-                    Author’s Workshop is free. If it helps your writing, you can{" "}
-                    <button type="button" className="linklike" onClick={() => OpenURL(supportURL)}>
-                        ☕ buy me a coffee
-                    </button>
-                    .
-                </p>
-            )}
-            {!supportURL && tips.length > 0 && (
-                <div className="support-note">
-                    <p>Author’s Workshop is free. If it helps your writing, you can leave a tip.</p>
-                    <div className="support-tips">
-                        {tips.map((t) => (
-                            <button key={t.id} type="button" disabled={tipBusy} onClick={() => tip(t.id)}>
-                                {t.title} · {t.price}
-                            </button>
-                        ))}
-                    </div>
-                    {tipMsg && <p>{tipMsg}</p>}
-                </div>
-            )}
         </>
     );
 }
