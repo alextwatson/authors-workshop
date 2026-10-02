@@ -32,18 +32,17 @@ Requires Go 1.23+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/
 
 ### Releasing a downloadable Mac build
 
-The README's **Download (macOS)** link points at `releases/latest/download/authors-workshop-mac.zip`, so shipping an update is just publishing a new GitHub Release whose asset is named exactly `authors-workshop-mac.zip` — the README link needs no edits. To cut a release (bump the version each time):
+The README's **Download (macOS)** link points at `releases/latest/download/authors-workshop-mac.zip`, so shipping an update is just publishing a new GitHub Release whose asset is named exactly `authors-workshop-mac.zip` — the README link needs no edits. To cut a release:
 
-```sh
-wails build -platform darwin/universal   # universal binary: Intel + Apple Silicon
-cd build/bin && ditto -c -k --sequesterRsrc --keepParent authors-workshop.app authors-workshop-mac.zip && cd ../..
-gh release create v0.2.0 build/bin/authors-workshop-mac.zip --title "Author's Workshop v0.2.0" --notes "..."
-```
+1. Bump `info.productVersion` in `wails.json`.
+2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, staples, and zips to `build/bin/authors-workshop-mac.zip`. It prints the `gh release create` command to publish.
 
 Notes:
+- Bundle ID is `com.authorsworkshop` (set in `build/darwin/Info.plist`, registered on the Alexander Watson team, `X3UVKT2D2Q`). Never change it: it can't change once on the App Store, and WebKit keys the app's `localStorage` (recent projects, UI prefs) by it.
+- Signing uses the `Developer ID Application: Alexander Watson (X3UVKT2D2Q)` cert in the login keychain. Notarization uses a notarytool keychain profile named `authors-workshop`, created once with `xcrun notarytool store-credentials authors-workshop --apple-id <email> --team-id X3UVKT2D2Q` and an app-specific password.
 - Build **universal** (`-platform darwin/universal`), not the default arm64-only, so Intel Macs work too.
 - Zip with `ditto` (not `zip`) to preserve the `.app` bundle structure; the asset must keep the name `authors-workshop-mac.zip`.
-- The app is **not** code-signed for distribution (only an Apple Development cert is available, not a Developer ID + notarization), so downloaders hit the "unidentified developer" warning on first open. The README documents the right-click → Open and `xattr -cr` workarounds. Removing the warning entirely would require a paid Apple Developer ID and notarization.
+- Developer ID is for direct download only. The Mac App Store needs a separate sandboxed build signed with the Apple Distribution cert — not set up yet.
 - Publishing needs `gh` authenticated (`gh auth login`); the zip and `build/bin` are gitignored, so the binary lives only on the Release, never in git.
 
 ## Architecture
