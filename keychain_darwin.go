@@ -42,6 +42,19 @@ static OSStatus kcWrite(const char *service, const char *label, const char *acco
 	CFDictionarySetValue(q, kSecAttrAccount, acct);
 	CFDictionarySetValue(q, kSecValueData, d);
 	OSStatus st = SecItemAdd(q, NULL);
+	if (st == errSecDuplicateItem) {
+		// An item survived the delete, e.g. one another build of the app
+		// made. Overwrite it in place instead.
+		CFMutableDictionaryRef match = kcQuery(service);
+		CFMutableDictionaryRef attrs = CFDictionaryCreateMutable(NULL, 0,
+			&kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+		CFDictionarySetValue(attrs, kSecAttrLabel, lbl);
+		CFDictionarySetValue(attrs, kSecAttrAccount, acct);
+		CFDictionarySetValue(attrs, kSecValueData, d);
+		st = SecItemUpdate(match, attrs);
+		CFRelease(attrs);
+		CFRelease(match);
+	}
 	CFRelease(lbl);
 	CFRelease(acct);
 	CFRelease(d);
@@ -92,10 +105,7 @@ import (
 	"unsafe"
 )
 
-const (
-	keychainService = "com.authorsworkshop.github"
-	keychainLabel   = "Author's Workshop — GitHub sign-in"
-)
+const keychainLabel = "Author's Workshop — GitHub sign-in"
 
 // keychainRead returns the stored account and secret; ok is false if there's none.
 func keychainRead() (account, secret string, ok bool) {
