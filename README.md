@@ -4,7 +4,7 @@ A distraction-free desktop writing tool for authors to write, outline, and build
 
 ## Download (macOS)
 
-**[⬇ Download the latest Mac version](https://github.com/alextwatson/authors-workshop/releases/latest/download/authors-workshop-mac.zip)** — a universal build that runs on both Apple Silicon and Intel Macs.
+**[⬇ Download the latest Mac version](https://github.com/alextwatson/authors-workshop-app/releases/latest/download/authors-workshop-mac.zip)** — a universal build that runs on both Apple Silicon and Intel Macs.
 
 Unzip and drag **Author's Workshop** into your **Applications** folder, then open it. The app is signed and notarized by Apple, so it opens like any other Mac app.
 
@@ -25,7 +25,7 @@ my-novel/
 
 ## Development
 
-Requires Go 1.21+, Node 18+, and the [Wails CLI](https://wails.io/docs/gettingstarted/installation):
+Requires Go 1.25+, Node 18+, and the [Wails CLI](https://wails.io/docs/gettingstarted/installation):
 
 ```sh
 go install github.com/wailsapp/wails/v2/cmd/wails@latest

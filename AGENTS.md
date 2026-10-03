@@ -32,7 +32,7 @@ Requires Go 1.25+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/
 
 ### Releasing a downloadable Mac build
 
-The README's **Download (macOS)** link points at `releases/latest/download/authors-workshop-mac.zip`, so shipping an update is just publishing a new GitHub Release whose asset is named exactly `authors-workshop-mac.zip` — the README link needs no edits. To cut a release:
+This source repo is private. Downloads, support (issues), and the privacy policy live in the public repo **`alextwatson/authors-workshop-app`** — its README's download link points at `releases/latest/download/authors-workshop-mac.zip`, so shipping an update is just publishing a new Release *there* (`--repo alextwatson/authors-workshop-app`) whose asset is named exactly `authors-workshop-mac.zip`. The App Store listing's privacy and support URLs point at that repo too, so it must stay public. To cut a release:
 
 1. Bump `info.productVersion` in `wails.json`.
 2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, staples, and zips to `build/bin/authors-workshop-mac.zip`. It prints the `gh release create` command to publish.
