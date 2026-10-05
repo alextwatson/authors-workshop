@@ -1,3 +1,5 @@
+<p align="center"><img src="build/appicon.png" width="160" alt="Author's Workshop icon"></p>
+
 # Author's Workshop
 
 A distraction-free desktop writing tool for authors to write, outline, and build their story world. Built with [Wails v2](https://wails.io) (Go backend) and React + TypeScript.
