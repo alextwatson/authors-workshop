@@ -45,6 +45,9 @@ iconutil -c icns -o "$APP/Contents/Resources/iconfile.icns" "$ICONSET"
 
 echo "── Sign (sandboxed) ──"
 cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
+# The profile came from a browser download; Apple rejects any file carrying
+# its quarantine attribute (ITMS-91109), so clear extended attributes app-wide.
+xattr -cr "$APP"
 codesign --force --timestamp --sign "$APP_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 
