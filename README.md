@@ -8,7 +8,7 @@ A distraction-free desktop writing tool for authors to write, outline, and build
 
 **[⬇ Download the latest Mac version](https://github.com/alextwatson/authors-workshop-app/releases/latest/download/authors-workshop-mac.dmg)** — a universal build that runs on both Apple Silicon and Intel Macs.
 
-Open the disk image and drag **Author's Workshop** into your **Applications** folder, then open it. The app is signed and notarized by Apple, so it opens like any other Mac app.
+Open the disk image and drag **Author's Workshop** onto the **Applications** folder, then open it. The app is signed and notarized by Apple, so it opens like any other Mac app.
 
 ## How it stores data
 
