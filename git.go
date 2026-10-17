@@ -189,8 +189,8 @@ func (a *App) GitClone(remoteURL string) (*Project, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), networkTimeout)
 	defer cancel()
 	if _, err := git.PlainCloneContext(ctx, dest, false, &git.CloneOptions{
-		URL:  remoteURL,
-		Auth: authFor(remoteURL),
+		URL:  fetchURL(remoteURL),
+		Auth: authFor(fetchURL(remoteURL)),
 	}); err != nil {
 		os.RemoveAll(dest) // a failed clone can leave a partial dir behind
 		return nil, friendlyCloneError(remoteURL, err)
@@ -241,8 +241,9 @@ func (a *App) GitPush(projectPath string) (GitState, error) {
 	defer cancel()
 	err = repo.PushContext(ctx, &git.PushOptions{
 		RemoteName: "origin",
+		RemoteURL:  fetchURL(remoteURL),
 		RefSpecs:   []config.RefSpec{config.RefSpec(ref + ":" + ref)},
-		Auth:       authFor(remoteURL),
+		Auth:       authFor(fetchURL(remoteURL)),
 	})
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		return GitState{}, friendlyPushError(err)
@@ -281,8 +282,9 @@ func (a *App) GitPull(projectPath string) (GitState, error) {
 	defer cancel()
 	err = wt.PullContext(ctx, &git.PullOptions{
 		RemoteName:    "origin",
+		RemoteURL:     fetchURL(remoteURL),
 		ReferenceName: plumbing.NewBranchReferenceName(currentBranch(repo)),
-		Auth:          authFor(remoteURL),
+		Auth:          authFor(fetchURL(remoteURL)),
 	})
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
@@ -465,6 +467,23 @@ func ancestors(repo *git.Repository, h plumbing.Hash) map[plumbing.Hash]bool {
 	return seen
 }
 
+// fetchURL rewrites a GitHub SSH address (git@github.com:owner/repo or
+// ssh://git@github.com/owner/repo) to its https:// form. The sandbox can't reach
+// ~/.ssh, so a book cloned with the system git would otherwise fail to sync; over
+// https it uses the in-app GitHub sign-in instead. The stored remote is left
+// alone so the writer's own git keeps using SSH. Other addresses pass through.
+func fetchURL(remoteURL string) string {
+	var path string
+	if rest, ok := strings.CutPrefix(remoteURL, "git@github.com:"); ok {
+		path = rest
+	} else if u, err := url.Parse(remoteURL); err == nil && u.Scheme == "ssh" && strings.EqualFold(u.Hostname(), "github.com") {
+		path = strings.TrimPrefix(u.Path, "/")
+	} else {
+		return remoteURL
+	}
+	return "https://github.com/" + path
+}
+
 // authFor returns the GitHub token as credentials for an https://github.com
 // address, and nothing for any other host, so the token never leaves for a
 // server that isn't GitHub.
@@ -521,7 +540,7 @@ func friendlyPushError(err error) error {
 // cause is a missing or expired sign-in.
 func friendlyCloneError(remoteURL string, err error) error {
 	switch {
-	case strings.HasPrefix(remoteURL, "git@") || strings.HasPrefix(remoteURL, "ssh://"):
+	case fetchURL(remoteURL) == remoteURL && (strings.HasPrefix(remoteURL, "git@") || strings.HasPrefix(remoteURL, "ssh://")):
 		return fmt.Errorf("that’s an SSH address, which Author's Workshop can’t use. Use the https:// address instead, or sign in to GitHub and pick the book from your list")
 	case isAuthError(err):
 		return fmt.Errorf("couldn’t sign in to that repository. Sign in to GitHub and try again — your sign-in may have expired")
