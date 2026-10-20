@@ -38,7 +38,7 @@ Requires Go 1.25+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/
 CLOUDFLARE_ACCOUNT_ID=eea800e68cb5a9d45ed0f96772618652 wrangler pages deploy website --project-name authors-workshop --branch main
 ```
 
-Set `CLOUDFLARE_ACCOUNT_ID` on every `wrangler` command: the login can see two Cloudflare accounts. Support is the address `support@authorsworkshop.app`, forwarded to the owner's inbox by Cloudflare Email Routing. (The old public repo `alextwatson/authors-workshop-app` that used to hold downloads, issues, and the privacy policy is now private and no longer used.)
+Set `CLOUDFLARE_ACCOUNT_ID` on every `wrangler` command: the login can see two Cloudflare accounts. Support is the address `support@authorsworkshop.app`, forwarded to the owner's inbox by Cloudflare Email Routing.
 
 ### Releasing a downloadable Mac build
 
