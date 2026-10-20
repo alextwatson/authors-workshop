@@ -160,6 +160,10 @@ var tipMu sync.Mutex
 
 func startTips() { C.tipInit() }
 
+// HasTips is true in the App Store build, so the frontend always offers the
+// tip panel there, even if the store can't be reached yet.
+func (a *App) HasTips() bool { return true }
+
 // TipProducts lists the tips with App Store names and local prices, smallest
 // first. Empty if the store can't be reached or purchases are disabled.
 func (a *App) TipProducts() ([]TipProduct, error) {

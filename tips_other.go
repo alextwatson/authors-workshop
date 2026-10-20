@@ -8,6 +8,8 @@ import "fmt"
 
 func startTips() {}
 
+func (a *App) HasTips() bool { return false }
+
 func (a *App) TipProducts() ([]TipProduct, error) { return []TipProduct{}, nil }
 
 func (a *App) Tip(productID string) (bool, error) {

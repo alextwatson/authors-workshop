@@ -48,6 +48,8 @@ export function GitSetRemote(arg1:string,arg2:string):Promise<main.GitState>;
 
 export function GitStatus(arg1:string):Promise<main.GitState>;
 
+export function HasTips():Promise<boolean>;
+
 export function ImportMapImage(arg1:string):Promise<string>;
 
 export function ImportNotesText():Promise<string>;

@@ -94,6 +94,10 @@ export function GitStatus(arg1) {
   return window['go']['main']['App']['GitStatus'](arg1);
 }
 
+export function HasTips() {
+  return window['go']['main']['App']['HasTips']();
+}
+
 export function ImportMapImage(arg1) {
   return window['go']['main']['App']['ImportMapImage'](arg1);
 }
