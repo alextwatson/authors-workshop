@@ -30,20 +30,30 @@ There is no test suite.
 
 Requires Go 1.25+, Node 18+, and the Wails CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`).
 
+### The website
+
+`website/` is the public site, served at **https://authorsworkshop.app** by the Cloudflare Pages project `authors-workshop` (`www` redirects to the bare domain). It's plain static HTML — `index.html` and `privacy.html` (served at `/privacy`, which the App Store listing links to). Deploy by hand after editing:
+
+```
+CLOUDFLARE_ACCOUNT_ID=eea800e68cb5a9d45ed0f96772618652 wrangler pages deploy website --project-name authors-workshop --branch main
+```
+
+Set `CLOUDFLARE_ACCOUNT_ID` on every `wrangler` command: the login can see two Cloudflare accounts. Support is the address `support@authorsworkshop.app`, forwarded to the owner's inbox by Cloudflare Email Routing. (The old public repo `alextwatson/authors-workshop-app` that used to hold downloads, issues, and the privacy policy is now private and no longer used.)
+
 ### Releasing a downloadable Mac build
 
-This source repo is private. Downloads, support (issues), and the privacy policy live in the public repo **`alextwatson/authors-workshop-app`** — its README's download link points at `releases/latest/download/authors-workshop-mac.dmg`, so shipping an update is just publishing a new Release *there* (`--repo alextwatson/authors-workshop-app`) whose asset is named exactly `authors-workshop-mac.dmg`. The App Store listing's privacy and support URLs point at that repo too, so it must stay public. To cut a release:
+Downloads are served from the R2 bucket `authors-workshop-downloads` at **https://downloads.authorsworkshop.app/authors-workshop-mac.dmg** — the website and README link there, so shipping an update is just overwriting that object. To cut a release:
 
 1. Bump `info.productVersion` in `wails.json`.
-2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, and staples the app, then wraps it in a disk image (app + an Applications shortcut, so writers drag it into Applications) that is itself signed, notarized, and stapled at `build/bin/authors-workshop-mac.dmg`. It prints the `gh release create` command to publish.
+2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, and staples the app, then wraps it in a disk image (app + an Applications shortcut, so writers drag it into Applications) that is itself signed, notarized, and stapled at `build/bin/authors-workshop-mac.dmg`. It prints the `wrangler r2 object put` command to publish; run it once you've tried the disk image. The object is cached for 5 minutes, so the new build is live shortly after.
 
 Notes:
 - Bundle ID is `com.authorsworkshop` (set in `build/darwin/Info.plist`, registered on the Alexander Watson team, `X3UVKT2D2Q`). Never change it: it can't change once on the App Store, and WebKit keys the app's `localStorage` (recent projects, UI prefs) by it.
 - Signing uses the `Developer ID Application: Alexander Watson (X3UVKT2D2Q)` cert in the login keychain. Notarization uses a notarytool keychain profile named `authors-workshop`, created once with `xcrun notarytool store-credentials authors-workshop --apple-id <email> --team-id X3UVKT2D2Q` and an app-specific password.
 - Build **universal** (`-platform darwin/universal`), not the default arm64-only, so Intel Macs work too.
-- The asset must keep the name `authors-workshop-mac.dmg`. (Releases up to v1.2.2 shipped a `.zip` instead.)
+- The object must keep the name `authors-workshop-mac.dmg`.
 - Developer ID is for direct download only. The Mac App Store needs a separate sandboxed build signed with the Apple Distribution cert — not set up yet.
-- Publishing needs `gh` authenticated (`gh auth login`); the disk image and `build/bin` are gitignored, so the binary lives only on the Release, never in git.
+- Publishing needs `wrangler` logged in (`wrangler login`); the disk image and `build/bin` are gitignored, so the binary lives only in R2, never in git.
 
 ### Building for the Mac App Store
 

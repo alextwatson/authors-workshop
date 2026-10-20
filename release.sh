@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build a signed, notarized Mac release disk image ready to attach to a GitHub
-# Release. Bump info.productVersion in wails.json before running. See AGENTS.md.
+# Build a signed, notarized Mac release disk image ready to upload to the
+# website's downloads bucket. Bump info.productVersion in wails.json before
+# running. See AGENTS.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -60,4 +61,4 @@ spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 version="$(grep -o '"productVersion": *"[^"]*"' wails.json | grep -o '[0-9][^"]*')"
 echo "── Ready: $DMG (v$version) ──"
 echo "Publish with:"
-echo "  gh release create v$version $DMG --repo alextwatson/authors-workshop-app --title \"Author's Workshop v$version\" --notes \"...\""
+echo "  CLOUDFLARE_ACCOUNT_ID=eea800e68cb5a9d45ed0f96772618652 wrangler r2 object put authors-workshop-downloads/authors-workshop-mac.dmg --file $DMG --remote --content-type application/x-apple-diskimage --cache-control \"public, max-age=300\""

@@ -4,3 +4,4 @@ frontend/dist
 authors-workshop
 .DS_Store
 build/darwin/*.provisionprofile
+.wrangler
