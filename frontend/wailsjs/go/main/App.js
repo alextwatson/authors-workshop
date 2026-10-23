@@ -34,6 +34,10 @@ export function EmptyTrash(arg1) {
   return window['go']['main']['App']['EmptyTrash'](arg1);
 }
 
+export function ExportEpub(arg1) {
+  return window['go']['main']['App']['ExportEpub'](arg1);
+}
+
 export function ExportManuscript(arg1, arg2) {
   return window['go']['main']['App']['ExportManuscript'](arg1, arg2);
 }

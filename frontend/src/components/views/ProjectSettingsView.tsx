@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
+    ExportEpub,
     ExportManuscript,
     SaveProjectMeta,
     SetManuscriptFormat,
@@ -63,7 +64,10 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
     async function exportAs(fmt: string) {
         setExportMsg("Exporting…");
         try {
-            const path = await ExportManuscript(project.path, fmt);
+            const path =
+                fmt === "epub"
+                    ? await ExportEpub(project.path)
+                    : await ExportManuscript(project.path, fmt);
             setExportMsg(path ? `Exported to ${path}` : "");
         } catch (err) {
             setExportMsg(`Export failed: ${err}`);
@@ -271,6 +275,9 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
                     </button>
                     <button type="button" onClick={() => exportAs("txt")}>
                         Export as Plain text (.txt)
+                    </button>
+                    <button type="button" onClick={() => exportAs("epub")}>
+                        Export as EPUB (.epub)
                     </button>
                 </div>
                 {exportMsg && <div className="save-status">{exportMsg}</div>}

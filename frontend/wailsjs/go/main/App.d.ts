@@ -18,6 +18,8 @@ export function DiscardTrashItem(arg1:string,arg2:string):Promise<void>;
 
 export function EmptyTrash(arg1:string):Promise<void>;
 
+export function ExportEpub(arg1:string):Promise<string>;
+
 export function ExportManuscript(arg1:string,arg2:string):Promise<string>;
 
 export function GitClone(arg1:string):Promise<main.Project>;
