@@ -21,6 +21,7 @@ import { blurOnEnter } from "../../ui";
 import {
     DocKind,
     Outline,
+    OutlineArm,
     OutlineGroup,
     OutlineNode,
     TagColor,
@@ -109,6 +110,7 @@ export default function OutlineView({ project, focusId }: Props) {
     const [assigningId, setAssigningId] = useState<string | null>(null);
     const [highlightId, setHighlightId] = useState<string | null>(null);
     const [renamingId, setRenamingId] = useState<string | null>(null);
+    const [linkingId, setLinkingId] = useState<string | null>(null);
 
     const outlinesRef = useRef<Outline[]>([]);
     const activeIdRef = useRef<string | null>(null);
@@ -486,6 +488,61 @@ export default function OutlineView({ project, focusId }: Props) {
         } catch (err) {
             setError(String(err));
         }
+    }
+
+    // Hang an existing doc off a story point. A doc sits in one place per
+    // outline, so one already on the spine or under another point moves here
+    // (a spine doc brings its own arms along, as when dragged onto the card).
+    function linkDoc(targetId: string, kind: DocKind, file: string) {
+        mutate((ns) => {
+            const moved: OutlineArm[] = [];
+            const rest = ns.flatMap((n) => {
+                if (n.id === targetId) return [n];
+                if (n.kind === kind && n.file === file) {
+                    moved.push(...n.arms);
+                    return [];
+                }
+                return [{ ...n, arms: n.arms.filter((a) => !(a.kind === kind && a.file === file)) }];
+            });
+            return rest.map((n) =>
+                n.id === targetId
+                    ? { ...n, arms: [...n.arms, ...moved, { id: newId(), kind, file }] }
+                    : n
+            );
+        });
+    }
+
+    function linkPicker(n: OutlineNode) {
+        const linked = (kind: DocKind, file: string) =>
+            n.arms.some((a) => a.kind === kind && a.file === file);
+        const options = (kind: DocKind, list: main.ChapterInfo[]) =>
+            list
+                .filter((d) => !linked(kind, d.filename))
+                .map((d) => (
+                    <option key={d.filename} value={`${kind}:${d.filename}`}>
+                        {d.title || defaultDocTitle(kind, d.filename)}
+                    </option>
+                ));
+        return (
+            <select
+                className="link-picker"
+                autoFocus
+                value=""
+                onChange={(e) => {
+                    const [kind, ...rest] = e.target.value.split(":");
+                    setLinkingId(null);
+                    if (rest.length) linkDoc(n.id, kind as DocKind, rest.join(":"));
+                }}
+                onBlur={() => setLinkingId(null)}
+                onKeyDown={(e) => {
+                    if (e.key === "Escape") setLinkingId(null);
+                }}
+            >
+                <option value="">Link a chapter or scene…</option>
+                <optgroup label="Chapters">{options("chapter", chapters)}</optgroup>
+                <optgroup label="Scenes">{options("scene", scenes)}</optgroup>
+            </select>
+        );
     }
 
     function removeArm(nodeId: string, armId: string) {
@@ -942,7 +999,7 @@ export default function OutlineView({ project, focusId }: Props) {
                                 onDragStart={(e) => {
                                     // Let text selection inside fields work normally.
                                     const t = e.target as HTMLElement;
-                                    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA") {
+                                    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") {
                                         e.preventDefault();
                                         return;
                                     }
@@ -976,6 +1033,11 @@ export default function OutlineView({ project, focusId }: Props) {
                                         <div className="card-actions">
                                             <button onClick={() => addArm(n.id, "scene")}>+ scene arm</button>
                                             <button onClick={() => addArm(n.id, "chapter")}>+ chapter arm</button>
+                                            {linkingId === n.id ? (
+                                                linkPicker(n)
+                                            ) : (
+                                                <button onClick={() => setLinkingId(n.id)}>link existing</button>
+                                            )}
                                             <button className="danger" onClick={() => deleteNode(n.id)}>
                                                 delete
                                             </button>

@@ -166,6 +166,7 @@ export namespace main {
 	    updatedAt: string;
 	    focus?: FocusSettings;
 	    manuscriptFormat: string;
+	    excludeScenesFromWordCount?: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectMeta(source);
@@ -182,6 +183,7 @@ export namespace main {
 	        this.updatedAt = source["updatedAt"];
 	        this.focus = this.convertValues(source["focus"], FocusSettings);
 	        this.manuscriptFormat = source["manuscriptFormat"];
+	        this.excludeScenesFromWordCount = source["excludeScenesFromWordCount"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

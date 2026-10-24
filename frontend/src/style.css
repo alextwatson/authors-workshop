@@ -584,6 +584,8 @@ button.primary:hover {
   /* The textarea's 8px scrollbar gutter eats into its content width; pad the
      backdrop by the same amount so both layers wrap identically. */
   padding-right: 48px;
+  /* Wrap trailing spaces the way WebKit does in editable text (the textarea). */
+  line-break: after-white-space;
 }
 
 .editor {
@@ -683,12 +685,6 @@ button.primary:hover {
   letter-spacing: 0.08em;
   color: var(--text-faint);
   padding: 14px 12px 4px;
-}
-
-.list-hint {
-  font-size: calc(11px * var(--text-scale, 1));
-  color: var(--text-faint);
-  padding: 0 12px 6px;
 }
 
 /* Part / act divider rows in the chapter list. */
@@ -1233,6 +1229,16 @@ button.primary:hover {
   top: 50%;
   transform: translateY(-50%);
   display: flex;
+.card-actions .link-picker {
+  font-size: calc(11px * var(--text-scale, 1));
+  max-width: 180px;
+}
+
+/* Keep the actions showing while the picker is open, even off hover. */
+.card-actions:has(.link-picker) {
+  opacity: 1;
+}
+
   flex-direction: column;
   gap: 6px;
   width: max-content;

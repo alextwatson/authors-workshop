@@ -28,6 +28,9 @@ type ProjectMeta struct {
 	// headings) or "txt" (plain text, title on the first line). Empty/unknown
 	// values are treated as "md".
 	ManuscriptFormat string `json:"manuscriptFormat"`
+	// ExcludeScenesFromWordCount leaves loose scenes out of the manuscript word
+	// count and goals. Stored negated so older project.json files keep counting them.
+	ExcludeScenesFromWordCount bool `json:"excludeScenesFromWordCount,omitempty"`
 }
 
 // FocusSettings controls the manuscript focus-writing mode. Stored per project

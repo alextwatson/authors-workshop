@@ -108,7 +108,9 @@ export default function ManuscriptView({
     // totals jump.
     const totalWords =
         chapters.reduce((sum, c) => sum + c.wordCount, 0) +
-        scenes.reduce((sum, s) => sum + s.wordCount, 0);
+        (project.meta.excludeScenesFromWordCount
+            ? 0
+            : scenes.reduce((sum, s) => sum + s.wordCount, 0));
 
     // Pin the session's starting count the first time this project's lists
     // finish loading — waiting for `loaded` so a transient total of 0 doesn't
@@ -179,6 +181,17 @@ export default function ManuscriptView({
             await WriteChapter(project.path, filename, serializeDoc(`Chapter ${number}`, "", format));
             setChapters(await ListChapters(project.path));
             setActive({ kind: "chapter", filename });
+        } catch (err) {
+            setError(String(err));
+        }
+    }
+
+    async function newScene() {
+        const { filename, number } = nextNumberedFilename(scenes, "scene", ext);
+        try {
+            await WriteScene(project.path, filename, serializeDoc(`Scene ${number}`, "", format));
+            setScenes(await ListScenes(project.path));
+            setActive({ kind: "scene", filename });
         } catch (err) {
             setError(String(err));
         }
@@ -379,14 +392,12 @@ export default function ManuscriptView({
                     <button className="new-chapter" onClick={newChapter}>
                         + New Chapter
                     </button>
-                    {scenes.length > 0 && (
-                        <>
-                            <div className="list-heading">Scenes</div>
-                            <div className="list-hint">From the outline · manuscript/scenes/</div>
-                            {scenes.map(docButton("scene"))}
-                            {listDropEnd("scene", scenes.length)}
-                        </>
-                    )}
+                    <div className="list-heading">Scenes</div>
+                    {scenes.map(docButton("scene"))}
+                    {listDropEnd("scene", scenes.length)}
+                    <button className="new-chapter" onClick={newScene}>
+                        + New Scene
+                    </button>
                     {loaded && (sessionGoal > 0 || totalGoal > 0) && (
                         <div className="progress-block">
                             {sessionGoal > 0 && sessionStart !== null && (

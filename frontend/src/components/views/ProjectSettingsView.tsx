@@ -149,6 +149,14 @@ export default function ProjectSettingsView({ project, onMetaSaved }: Props) {
                         onKeyDown={blurOnEnter}
                     />
                 </label>
+                <label className="settings-check">
+                    <input
+                        type="checkbox"
+                        checked={!meta.excludeScenesFromWordCount}
+                        onChange={(e) => update({ excludeScenesFromWordCount: !e.target.checked })}
+                    />
+                    Count scenes in the manuscript word count
+                </label>
                 <div className="text-size-row">
                     <span>Text size (whole app)</span>
                     <div className="text-size-control">
