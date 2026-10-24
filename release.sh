@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Wails v2 can't read packages built by Go 1.27+, so use a 1.25 toolchain
+# (go downloads it once). See AGENTS.md.
+export GOTOOLCHAIN=go1.25.14
+
 IDENTITY="Developer ID Application: Alexander Watson (X3UVKT2D2Q)"
 PROFILE="authors-workshop" # notarytool keychain profile (store-credentials)
 APP=build/bin/authors-workshop.app
@@ -42,15 +46,45 @@ echo "── Staple + verify app ──"
 xcrun stapler staple "$APP"
 spctl --assess --type execute --verbose "$APP"
 
-# The disk image opens to the app next to an Applications shortcut, so the
-# writer drags it across instead of running it from Downloads.
+# The disk image opens to the app next to an Applications shortcut, over a
+# background with an arrow, so the writer drags it across instead of running
+# it from Downloads. Finder lays out the window, which needs Automation
+# permission for the terminal the first time.
 echo "── Disk image ──"
-rm -rf "$STAGE" "$DMG"
-mkdir -p "$STAGE"
-ditto "$APP" "$STAGE/$(basename "$APP")"
+NAME="Author's Workshop"
+RW=build/bin/rw.dmg
+rm -rf "$STAGE" "$DMG" "$RW"
+mkdir -p "$STAGE/.background"
+ditto "$APP" "$STAGE/$NAME.app"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Author's Workshop" -srcfolder "$STAGE" -format UDZO -ov "$DMG"
+cp build/darwin/dmg-background.tiff "$STAGE/.background/background.tiff"
+hdiutil create -volname "$NAME" -srcfolder "$STAGE" -format UDRW -ov "$RW"
 rm -rf "$STAGE"
+VOLUME="$(hdiutil attach -nobrowse -noautoopen "$RW" | grep -o '/Volumes/.*')"
+osascript <<EOF
+tell application "Finder"
+    tell disk "$(basename "$VOLUME")"
+        open
+        set current view of container window to icon view
+        set toolbar visible of container window to false
+        set statusbar visible of container window to false
+        set bounds of container window to {200, 120, 800, 548}
+        set opts to icon view options of container window
+        set arrangement of opts to not arranged
+        set icon size of opts to 128
+        set background picture of opts to file ".background:background.tiff"
+        set position of item "$NAME.app" of container window to {150, 190}
+        set position of item "Applications" of container window to {450, 190}
+        update without registering applications
+        delay 1
+        close
+    end tell
+end tell
+EOF
+sync
+hdiutil detach "$VOLUME"
+hdiutil convert "$RW" -format UDZO -ov -o "$DMG"
+rm -f "$RW"
 codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 
 echo "── Notarize disk image ──"

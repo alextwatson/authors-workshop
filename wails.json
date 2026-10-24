@@ -11,6 +11,7 @@
     "email": "support@authorsworkshop.app"
   },
   "info": {
+    "productName": "Author's Workshop",
     "productVersion": "1.2.3"
   }
 }

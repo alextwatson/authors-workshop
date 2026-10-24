@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# Wails v2 can't read packages built by Go 1.27+, so use a 1.25 toolchain
+# (go downloads it once). See AGENTS.md.
+export GOTOOLCHAIN=go1.25.14
+
 TEAM=X3UVKT2D2Q
 APP_IDENTITY="Apple Distribution: Alexander Watson ($TEAM)"
 PROFILE=build/darwin/embedded.provisionprofile

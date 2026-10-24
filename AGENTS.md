@@ -24,6 +24,8 @@ This app is deliberately **clean and simple** — a distraction-free tool for wr
 
 There is no test suite.
 
+The scripts set `GOTOOLCHAIN=go1.25.14`, because the Wails v2 CLI can't read packages built by Go 1.27+. It fails with `package "context" without types was imported`. Go downloads that toolchain once. When running `wails dev` or `wails build` by hand, set the same variable.
+
 ### Running the app for testing
 
 **The user runs and tests the app themselves and gives feedback — don't launch it.** This is a native macOS desktop app; there's no automated way to drive its window, and full-screen screenshots are intrusive. Verify your changes with the build/type-check commands above (or `./dev.sh`), then hand off to the user to try it. To launch it yourself only if explicitly asked: `wails dev` (hot-reload) or `open build/bin/authors-workshop.app` after a `wails build`.
@@ -45,9 +47,10 @@ Set `CLOUDFLARE_ACCOUNT_ID` on every `wrangler` command: the login can see two C
 Downloads are served from the R2 bucket `authors-workshop-downloads` at **https://downloads.authorsworkshop.app/authors-workshop-mac.dmg** — the website and README link there, so shipping an update is just overwriting that object. To cut a release:
 
 1. Bump `info.productVersion` in `wails.json`.
-2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, and staples the app, then wraps it in a disk image (app + an Applications shortcut, so writers drag it into Applications) that is itself signed, notarized, and stapled at `build/bin/authors-workshop-mac.dmg`. It prints the `wrangler r2 object put` command to publish; run it once you've tried the disk image. The object is cached for 5 minutes, so the new build is live shortly after.
+2. `./release.sh` — builds universal, signs with the Developer ID cert (hardened runtime), notarizes, and staples the app, then wraps it in a disk image that is itself signed, notarized, and stapled at `build/bin/authors-workshop-mac.dmg`. It prints the `wrangler r2 object put` command to publish; run it once you've tried the disk image. The object is cached for 5 minutes, so the new build is live shortly after.
 
 Notes:
+- The disk image holds the app (as `Author's Workshop.app`) and an Applications shortcut, so writers drag the app into Applications. Its window is 600×400, with an arrow background (`build/darwin/dmg-background.tiff`). `release.sh` lays the window out through Finder with AppleScript. The first run asks to let the terminal control Finder; allow it.
 - Bundle ID is `com.authorsworkshop` (set in `build/darwin/Info.plist`, registered on the Alexander Watson team, `X3UVKT2D2Q`). Never change it: it can't change once on the App Store, and WebKit keys the app's `localStorage` (recent projects, UI prefs) by it.
 - Signing uses the `Developer ID Application: Alexander Watson (X3UVKT2D2Q)` cert in the login keychain. Notarization uses a notarytool keychain profile named `authors-workshop`, created once with `xcrun notarytool store-credentials authors-workshop --apple-id <email> --team-id X3UVKT2D2Q` and an app-specific password.
 - Build **universal** (`-platform darwin/universal`), not the default arm64-only, so Intel Macs work too.
