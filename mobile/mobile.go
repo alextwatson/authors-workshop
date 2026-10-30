@@ -152,6 +152,45 @@ func Clone(parentDir, remoteURL, login, token string) (string, error) {
 	return dest, nil
 }
 
+// ReaderClone downloads the book a beta reader link points to into a new
+// folder inside parentDir and returns its path. If that book is already there
+// it's brought up to date and returned instead.
+func ReaderClone(parentDir, link string) (string, error) {
+	b, err := core.ParseShareLink(link)
+	if err != nil {
+		return "", err
+	}
+	dest := filepath.Join(parentDir, core.RepoFolderName(b.Repo))
+	if _, err := os.Stat(dest); err == nil {
+		if core.IsReaderCopy(dest) && isProject(dest) {
+			core.ReaderUpdate(dest) // offline is fine: open what's there
+			return dest, nil
+		}
+		return "", fmt.Errorf("a folder named %q already exists", filepath.Base(dest))
+	}
+	if err := os.MkdirAll(parentDir, 0o755); err != nil {
+		return "", err
+	}
+	if err := core.ReaderClone(dest, b); err != nil {
+		return "", err
+	}
+	if !isProject(dest) {
+		os.RemoveAll(dest)
+		return "", fmt.Errorf("that shared repository isn’t an Author's Workshop book")
+	}
+	return dest, nil
+}
+
+// ReaderUpdate fetches the author's latest backup into a reader copy and
+// reports whether anything changed. Blocks, so call it off the main thread.
+func ReaderUpdate(dir string) (bool, error) {
+	return core.ReaderUpdate(dir)
+}
+
+func IsReaderCopy(dir string) bool {
+	return core.IsReaderCopy(dir)
+}
+
 func isProject(dir string) bool {
 	_, err := os.Stat(filepath.Join(dir, "project.json"))
 	return err == nil

@@ -1,5 +1,23 @@
 export namespace main {
 	
+	export class BetaReader {
+	    id: number;
+	    name: string;
+	    added: string;
+	    link: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BetaReader(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.added = source["added"];
+	        this.link = source["link"];
+	    }
+	}
 	export class ChapterInfo {
 	    filename: string;
 	    title: string;
@@ -207,6 +225,7 @@ export namespace main {
 	export class Project {
 	    path: string;
 	    meta: ProjectMeta;
+	    reader: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Project(source);
@@ -216,6 +235,7 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
 	        this.meta = this.convertValues(source["meta"], ProjectMeta);
+	        this.reader = source["reader"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

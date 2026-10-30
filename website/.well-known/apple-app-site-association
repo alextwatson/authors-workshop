@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["X3UVKT2D2Q.com.authorsworkshop.ios"],
+        "components": [{ "/": "/read*" }]
+      }
+    ]
+  }
+}

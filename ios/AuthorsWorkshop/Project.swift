@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// An open project folder: the same flat-file layout the Mac app uses
@@ -5,6 +6,9 @@ import Foundation
 struct Project: Equatable {
     let url: URL
     let name: String
+    /// A beta reader's copy of someone else's book: read-only, kept up to date
+    /// from GitHub.
+    let isReader: Bool
 
     var manuscriptURL: URL { url.appendingPathComponent("manuscript", isDirectory: true) }
 
@@ -20,7 +24,7 @@ struct Project: Equatable {
         struct Meta: Decodable { let name: String? }
         let meta = try? JSONDecoder().decode(Meta.self, from: Data(text.utf8))
         let name = meta?.name?.trimmingCharacters(in: .whitespaces) ?? ""
-        return Project(url: url, name: name.isEmpty ? url.lastPathComponent : name)
+        return Project(url: url, name: name.isEmpty ? url.lastPathComponent : name, isReader: Core.isReaderCopy(url))
     }
 
     /// Creates a new project, scaffolded exactly like the Mac's scaffoldProject
@@ -85,6 +89,8 @@ struct Chapter: Identifiable, Hashable {
     let filename: String
     let title: String
     let wordCount: Int
+    /// A fingerprint of the file, so a reader can tell when it has changed.
+    let digest: String
     var id: String { filename }
 
     /// "md" or "txt", from the file's extension.
@@ -118,7 +124,8 @@ extension Project {
             let chapter = Chapter(
                 filename: name,
                 title: title.isEmpty ? (name as NSString).deletingPathExtension : title,
-                wordCount: Core.countWords(body)
+                wordCount: Core.countWords(body),
+                digest: SHA256.hash(data: Data(content.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
             )
             if let label = partsByChapter[name] {
                 sections.append(ChapterSection(label: label, chapters: [chapter]))

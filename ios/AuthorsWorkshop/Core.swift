@@ -82,4 +82,31 @@ enum Core {
         if let error { throw error }
         return URL(fileURLWithPath: path, isDirectory: true)
     }
+
+    // MARK: Beta readers
+
+    /// Downloads the book a beta reader link points to into a new folder inside
+    /// `parent` (or updates it, if it's already there); blocks, so call off the
+    /// main thread.
+    static func readerClone(_ link: String, into parent: URL) throws -> URL {
+        var error: NSError?
+        let path = MobileReaderClone(parent.path, link, &error)
+        if let error { throw error }
+        return URL(fileURLWithPath: path, isDirectory: true)
+    }
+
+    /// Fetches the author's latest backup into a reader copy, returning whether
+    /// anything changed. Blocks, so call off the main thread.
+    @discardableResult
+    static func readerUpdate(_ dir: URL) throws -> Bool {
+        var changed = ObjCBool(false)
+        var error: NSError?
+        MobileReaderUpdate(dir.path, &changed, &error)
+        if let error { throw error }
+        return changed.boolValue
+    }
+
+    static func isReaderCopy(_ dir: URL) -> Bool {
+        MobileIsReaderCopy(dir.path)
+    }
 }

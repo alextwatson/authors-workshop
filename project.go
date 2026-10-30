@@ -78,6 +78,9 @@ func (f *FocusSettings) UnmarshalJSON(data []byte) error {
 type Project struct {
 	Path string      `json:"path"`
 	Meta ProjectMeta `json:"meta"`
+	// Reader marks a beta reader's copy of someone else's book (beta.go): the
+	// frontend shows it read-only, manuscript only.
+	Reader bool `json:"reader"`
 }
 
 // ChapterInfo is a summary of one manuscript chapter/scene file (.md or .txt).

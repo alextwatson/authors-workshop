@@ -29,8 +29,47 @@ final class ProjectStore: ObservableObject {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
+    /// Books shared with this reader live here, on the phone like clones.
+    nonisolated static func readingFolder() -> URL {
+        localFolder().appendingPathComponent("Reading", isDirectory: true)
+    }
+
+    /// Every shared book on this phone, by name. Call off the main thread.
+    nonisolated static func sharedBooks() -> [Project] {
+        let dir = readingFolder()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.compactMap { name in
+            try? Project.load(dir.appendingPathComponent(name, isDirectory: true))
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    @Published private(set) var openingShared = false
+    @Published var sharedError: String?
+
+    /// Opens the book a beta reader link points to, downloading it the first time.
+    func openShared(_ link: String) async {
+        openingShared = true
+        sharedError = nil
+        defer { openingShared = false }
+        do {
+            let dir = try await Task.detached { try Core.readerClone(link, into: Self.readingFolder()) }.value
+            try await open(dir)
+        } catch {
+            sharedError = error.localizedDescription
+        }
+    }
+
+    /// Deletes the open shared book from this phone.
+    func removeShared() {
+        guard let project, project.isReader else { return }
+        close()
+        try? FileManager.default.removeItem(at: project.url)
+    }
+
     func restore() async {
         defer { restored = true }
+        guard !openingShared else { return } // launched from a share link, which opens its own book
         guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else {

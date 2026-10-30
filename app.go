@@ -107,7 +107,7 @@ func (a *App) LoadProject(projectPath string) (*Project, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Project{Path: projectPath, Meta: meta}, nil
+	return &Project{Path: projectPath, Meta: meta, Reader: core.IsReaderCopy(projectPath)}, nil
 }
 
 // SaveProjectMeta writes project.json, stamping UpdatedAt. Returns the saved meta.

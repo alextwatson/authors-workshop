@@ -10,6 +10,7 @@ import NoteBoardView from "./components/views/NoteBoardView";
 import ProjectSettingsView from "./components/views/ProjectSettingsView";
 import SearchOverlay from "./components/SearchOverlay";
 import TrashView from "./components/views/TrashView";
+import ReaderView from "./components/views/ReaderView";
 import { resolveFocusSettings } from "./focus";
 
 export default function App() {
@@ -69,6 +70,17 @@ export default function App() {
             setProject(p);
             navigate("manuscript");
         }} />;
+    }
+
+    // A beta reader's copy of someone else's book shows only its chapters, read-only.
+    if (project.reader) {
+        return (
+            <div className="workspace">
+                <main className="main">
+                    <ReaderView project={project} onClose={() => setProject(null)} />
+                </main>
+            </div>
+        );
     }
 
     return (

@@ -118,6 +118,12 @@ The app is built to run inside the Mac App Store sandbox, which can't launch oth
 - **The GitHub token lives in the app's own keychain item** (`keychain_darwin.go`, Security framework via cgo), not git's credential helper. `authFor` only hands it to `https://github.com` remotes.
 - **Project folders get security-scoped bookmarks** (`folders.go`, `bookmark_darwin.go`, Foundation via cgo) whenever one is picked — create, open, clone — saved to `bookmarks.json` in the user config dir (inside the app container when sandboxed). `LoadProject` unlocks a folder through its bookmark before reading, which is what lets the recent-projects list work after a relaunch. Any new code path that has the user pick a project folder should call `rememberFolder`.
 
+### Beta readers (`core/reader.go`, `beta.go`)
+
+An author shares a GitHub-backed book by giving each reader a **read-only deploy key** on its repo (`POST /repos/{repo}/keys`, titled `Beta reader: <name>`); GitHub's key list is the reader list, and nothing is stored locally or on any server. The private key travels in a link, `https://authorsworkshop.app/read#repo=…&key=…&title=…` (fragment, so the website never sees it; `website/read.html` is the fallback page, `website/.well-known/apple-app-site-association` makes it a universal link to the iPhone app). The Mac shows a link only once.
+
+A reader copy is a clone over SSH (`ssh.github.com:443`, GitHub's host keys pinned in `core/reader.go`) with `{repo, key}` saved in `.git/authors-workshop-reader.json`; that file is what marks it as a reader copy (`Project.Reader` on the Mac, `Project.isReader` on iPhone). Updates fetch and hard-reset to the remote branch, so they can never conflict. Reader copies show only the manuscript, read-only: `ReaderView.tsx` on the Mac (replaces the whole workspace), `ChapterReaderView.swift` on iPhone (shared books live in `Documents/Reading`). "New"/"Updated" markers compare a content hash against the version last opened (localStorage / UserDefaults).
+
 ### Trash (`trash.go`)
 
 Deletes don't unlink — they move the file into a per-session temp dir and record a `TrashItem`. Trash is wiped on app shutdown (`App.shutdown`), so it's recover-until-you-quit, not a persistent recycle bin. `moveFile` falls back to copy+delete for cross-device moves (temp dir may be on another volume).

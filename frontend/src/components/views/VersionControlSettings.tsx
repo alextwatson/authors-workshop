@@ -15,6 +15,7 @@ import {
 import { main } from "../../../wailsjs/go/models";
 import { blurOnEnter } from "../../ui";
 import GitHubCodePrompt from "../GitHubCodePrompt";
+import BetaReadersSettings from "./BetaReadersSettings";
 
 // Optional, opt-in version control (git, built into the app), framed for
 // writers rather than developers: "save a version" instead of commit, "back up
@@ -313,6 +314,9 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
                                         </button>
                                     </div>
                                 </>
+                            )}
+                            {status.signedIn && repoURL.includes("github.com/") && (
+                                <BetaReadersSettings projectPath={projectPath} />
                             )}
                         </>
                     ) : (

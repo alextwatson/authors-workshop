@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A book shared with you · Author's Workshop</title>
+<meta name="description" content="An author has shared a book with you to read in Author's Workshop.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#111113">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<style>
+  :root {
+    --bg: #111113;
+    --bg-raised: #18181b;
+    --border: #293121;
+    --text: #d8d5ce;
+    --text-dim: #8d8a82;
+    --text-faint: #5c5a54;
+    --accent: #b37b22;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 560px; margin: 0 auto; padding: 72px 20px 56px; }
+  a { color: var(--text); text-decoration-color: var(--text-faint); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
+  .brand { display: block; width: 64px; height: 64px; margin: 0 0 28px; }
+  h1 { font-weight: normal; font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+  .title { color: var(--accent); font-size: 20px; margin: 0 0 32px; }
+  h2 { font-weight: normal; font-size: 20px; margin: 32px 0 6px; }
+  p { color: var(--text-dim); margin: 0 0 16px; }
+  button {
+    font-family: var(--ui);
+    font-size: 15px;
+    font-weight: 600;
+    color: #111113;
+    background: var(--accent);
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 20px;
+    cursor: pointer;
+  }
+  button:hover { filter: brightness(1.12); }
+  .note { font-family: var(--ui); font-size: 13px; color: var(--text-faint); margin-top: 40px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="/"><img class="brand" src="/icon.png" alt="Author's Workshop"></a>
+  <h1>A book has been shared with you</h1>
+  <p class="title" id="title" hidden></p>
+
+  <h2>On iPhone</h2>
+  <p>Install Author's Workshop, then tap the link the author sent you again. The book opens in the app, and new chapters arrive as the author writes them.</p>
+
+  <h2>On a Mac</h2>
+  <p>Copy this link, then in <a href="/">Author's Workshop</a> choose <em>Open a Shared Book</em> and paste it.</p>
+  <p><button id="copy" type="button">Copy Link</button></p>
+
+  <p class="note">This link is your personal key to the book, so please don't pass it on. The part that opens the book never leaves your device; this website doesn't see it.</p>
+</main>
+<script>
+  // Everything after the # stays in the browser; it's only read here to show
+  // the book's title and to copy the link.
+  const params = new URLSearchParams(location.hash.slice(1));
+  const title = params.get("title");
+  if (title) {
+    const el = document.getElementById("title");
+    el.textContent = title;
+    el.hidden = false;
+  }
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(location.href);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Copy the address bar instead";
+    }
+  });
+</script>
+</body>
+</html>

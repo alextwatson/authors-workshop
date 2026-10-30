@@ -3,6 +3,7 @@ import {
     CreateProject,
     OpenProject,
     GitClone,
+    OpenSharedBook,
     GitHubStatus,
     GitHubStartLogin,
     GitHubFinishLogin,
@@ -10,6 +11,7 @@ import {
     OpenURL,
 } from "../../wailsjs/go/main/App";
 import { main } from "../../wailsjs/go/models";
+import { ClipboardGetText } from "../../wailsjs/runtime/runtime";
 import GitHubCodePrompt from "./GitHubCodePrompt";
 
 // Opening a book that lives on GitHub happens here, before any project exists.
@@ -21,12 +23,13 @@ interface Props {
     onProjectReady: (project: main.Project) => void;
 }
 
-type Mode = "start" | "naming" | "github";
+type Mode = "start" | "naming" | "github" | "shared";
 
 export default function StartupScreen({ onProjectReady }: Props) {
     const [mode, setMode] = useState<Mode>("start");
     const [name, setName] = useState("");
     const [cloneUrl, setCloneUrl] = useState("");
+    const [shareLink, setShareLink] = useState("");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
 
@@ -62,6 +65,32 @@ export default function StartupScreen({ onProjectReady }: Props) {
         setBusy(true);
         try {
             const project = await CreateProject(name);
+            if (project) onProjectReady(project);
+        } catch (err) {
+            setError(String(err));
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    // A beta reader link from an author: download the book into a folder the
+    // reader picks and open it read-only.
+    async function handleOpenShared(e: FormEvent) {
+        e.preventDefault();
+        openShared(shareLink);
+    }
+
+    async function pasteShared() {
+        const text = (await ClipboardGetText()).trim();
+        setShareLink(text);
+        if (text) openShared(text);
+    }
+
+    async function openShared(link: string) {
+        setError("");
+        setBusy(true);
+        try {
+            const project = await OpenSharedBook(link);
             if (project) onProjectReady(project);
         } catch (err) {
             setError(String(err));
@@ -203,6 +232,26 @@ export default function StartupScreen({ onProjectReady }: Props) {
                         Cancel
                     </button>
                 </form>
+            ) : mode === "shared" ? (
+                <form onSubmit={handleOpenShared}>
+                    <p className="startup-note">Copy the link the author sent you, then click Paste.</p>
+                    <button type="button" className="primary" onClick={pasteShared} disabled={busy}>
+                        Paste
+                    </button>
+                    <input
+                        autoFocus
+                        placeholder="https://authorsworkshop.app/read#…"
+                        value={shareLink}
+                        onChange={(e) => setShareLink(e.target.value)}
+                        disabled={busy}
+                    />
+                    <button type="submit" disabled={busy || !shareLink.trim()}>
+                        Open
+                    </button>
+                    <button type="button" onClick={() => setMode("start")} disabled={busy}>
+                        Cancel
+                    </button>
+                </form>
             ) : mode === "github" ? (
                 <div className="startup-github">
                     {login ? (
@@ -308,6 +357,15 @@ export default function StartupScreen({ onProjectReady }: Props) {
                     </button>
                     <button onClick={openGitHub} disabled={busy}>
                         Open from GitHub
+                    </button>
+                    <button
+                        onClick={() => {
+                            setError("");
+                            setMode("shared");
+                        }}
+                        disabled={busy}
+                    >
+                        Open a Shared Book
                     </button>
                 </div>
             )}
