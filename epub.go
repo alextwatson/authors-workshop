@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"authors-workshop/core"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -59,7 +60,7 @@ type epubPage struct {
 }
 
 func (a *App) buildEpub(projectPath string, meta ProjectMeta) ([]byte, error) {
-	storeFormat := normalizeFormat(meta.ManuscriptFormat)
+	storeFormat := core.NormalizeFormat(meta.ManuscriptFormat)
 	chapters, err := a.ListChapters(projectPath)
 	if err != nil {
 		return nil, err
@@ -96,7 +97,7 @@ func (a *App) buildEpub(projectPath string, meta ProjectMeta) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		title, body := splitDoc(string(data), storeFormat)
+		title, body := core.SplitDoc(string(data), storeFormat)
 		title = strings.TrimSpace(title)
 		var xb strings.Builder
 		if title != "" {
@@ -273,7 +274,7 @@ func bodyToXHTML(body, format string) string {
 // **bold**, *italic* and _italic_.
 func inlineXHTML(s, format string) string {
 	s = html.EscapeString(s)
-	if normalizeFormat(format) != "md" {
+	if core.NormalizeFormat(format) != "md" {
 		return s
 	}
 	s = mdBold.ReplaceAllString(s, "<strong>$1</strong>")

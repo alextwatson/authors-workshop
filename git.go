@@ -4,19 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"authors-workshop/core"
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport"
-	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -31,10 +29,6 @@ import (
 // The one thing go-git can't do is merge, so "get latest" only fast-forwards.
 // A book edited in two places since the last sync gets a plain explanation
 // rather than a merge.
-
-// networkTimeout bounds a clone, push or pull, so a dead connection surfaces as
-// an error instead of a settings screen stuck on "busy" forever.
-const networkTimeout = 5 * time.Minute
 
 // GitState is a snapshot of a project's git status for the settings UI.
 type GitState struct {
@@ -174,7 +168,7 @@ func (a *App) GitClone(remoteURL string) (*Project, error) {
 	if err := checkNotInsideBook(parent); err != nil {
 		return nil, err
 	}
-	name := repoFolderName(remoteURL)
+	name := core.RepoFolderName(remoteURL)
 	dest := filepath.Join(parent, name)
 	if _, err := os.Stat(dest); err == nil {
 		// Picking the same book twice is ordinary now that there's a repo list:
@@ -186,14 +180,9 @@ func (a *App) GitClone(remoteURL string) (*Project, error) {
 		rememberFolder(dest)
 		return &Project{Path: dest, Meta: meta}, nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), networkTimeout)
-	defer cancel()
-	if _, err := git.PlainCloneContext(ctx, dest, false, &git.CloneOptions{
-		URL:  fetchURL(remoteURL),
-		Auth: authFor(fetchURL(remoteURL)),
-	}); err != nil {
-		os.RemoveAll(dest) // a failed clone can leave a partial dir behind
-		return nil, friendlyCloneError(remoteURL, err)
+	login, token := githubCredentials()
+	if err := core.Clone(dest, remoteURL, login, token); err != nil {
+		return nil, err
 	}
 	meta, err := readProjectMeta(dest)
 	if err != nil {
@@ -210,20 +199,6 @@ func (a *App) OpenURL(url string) {
 	runtime.BrowserOpenURL(a.ctx, url)
 }
 
-// repoFolderName derives a local folder name from a clone URL, stripping any
-// trailing slash and ".git" and taking the last path segment. Handles both
-// https://host/owner/name(.git) and git@host:owner/name(.git) forms.
-func repoFolderName(url string) string {
-	s := strings.TrimSuffix(strings.TrimRight(url, "/"), ".git")
-	if i := strings.LastIndexAny(s, "/:"); i >= 0 {
-		s = s[i+1:]
-	}
-	if s == "" {
-		return "cloned-project"
-	}
-	return s
-}
-
 // GitPush publishes local commits to origin, recording the upstream on first
 // push so the ahead/behind counts have something to compare against.
 func (a *App) GitPush(projectPath string) (GitState, error) {
@@ -237,13 +212,13 @@ func (a *App) GitPush(projectPath string) (GitState, error) {
 	}
 	branch := currentBranch(repo)
 	ref := plumbing.NewBranchReferenceName(branch)
-	ctx, cancel := context.WithTimeout(context.Background(), networkTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), core.NetworkTimeout)
 	defer cancel()
 	err = repo.PushContext(ctx, &git.PushOptions{
 		RemoteName: "origin",
-		RemoteURL:  fetchURL(remoteURL),
+		RemoteURL:  core.FetchURL(remoteURL),
 		RefSpecs:   []config.RefSpec{config.RefSpec(ref + ":" + ref)},
-		Auth:       authFor(fetchURL(remoteURL)),
+		Auth:       authFor(core.FetchURL(remoteURL)),
 	})
 	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
 		return GitState{}, friendlyPushError(err)
@@ -278,13 +253,13 @@ func (a *App) GitPull(projectPath string) (GitState, error) {
 	if err != nil {
 		return GitState{}, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), networkTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), core.NetworkTimeout)
 	defer cancel()
 	err = wt.PullContext(ctx, &git.PullOptions{
 		RemoteName:    "origin",
-		RemoteURL:     fetchURL(remoteURL),
+		RemoteURL:     core.FetchURL(remoteURL),
 		ReferenceName: plumbing.NewBranchReferenceName(currentBranch(repo)),
-		Auth:          authFor(fetchURL(remoteURL)),
+		Auth:          authFor(core.FetchURL(remoteURL)),
 	})
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
@@ -467,60 +442,13 @@ func ancestors(repo *git.Repository, h plumbing.Hash) map[plumbing.Hash]bool {
 	return seen
 }
 
-// fetchURL rewrites a GitHub SSH address (git@github.com:owner/repo or
-// ssh://git@github.com/owner/repo) to its https:// form. The sandbox can't reach
-// ~/.ssh, so a book cloned with the system git would otherwise fail to sync; over
-// https it uses the in-app GitHub sign-in instead. The stored remote is left
-// alone so the writer's own git keeps using SSH. Other addresses pass through.
-func fetchURL(remoteURL string) string {
-	var path string
-	if rest, ok := strings.CutPrefix(remoteURL, "git@github.com:"); ok {
-		path = rest
-	} else if u, err := url.Parse(remoteURL); err == nil && u.Scheme == "ssh" && strings.EqualFold(u.Hostname(), "github.com") {
-		path = strings.TrimPrefix(u.Path, "/")
-	} else {
-		return remoteURL
-	}
-	return "https://github.com/" + path
-}
-
-// authFor returns the GitHub token as credentials for an https://github.com
-// address, and nothing for any other host, so the token never leaves for a
-// server that isn't GitHub.
-func authFor(remoteURL string) transport.AuthMethod {
-	u, err := url.Parse(remoteURL)
-	if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Hostname(), "github.com") {
-		return nil
-	}
-	login, token := githubCredentials()
-	if token == "" {
-		return nil
-	}
-	if login == "" {
-		login = credentialSentinel
-	}
-	return &githttp.BasicAuth{Username: login, Password: token}
-}
-
-// isAuthError reports a missing, expired or insufficient GitHub sign-in.
-func isAuthError(err error) bool {
-	return errors.Is(err, transport.ErrAuthenticationRequired) ||
-		errors.Is(err, transport.ErrAuthorizationFailed)
-}
-
-// isNetworkError reports that the server couldn't be reached at all.
-func isNetworkError(err error) bool {
-	var netErr net.Error
-	return errors.As(err, &netErr) || errors.Is(err, context.DeadlineExceeded)
-}
-
 // friendlyAuthError rewrites credential and connection failures into a plain
 // next step, leaving other errors untouched.
 func friendlyAuthError(err error) error {
 	switch {
-	case isAuthError(err):
+	case core.IsAuthError(err):
 		return fmt.Errorf("couldn’t sign in to GitHub — you may need to sign in again under “Back up to GitHub”")
-	case isNetworkError(err):
+	case core.IsNetworkError(err):
 		return fmt.Errorf("couldn’t reach GitHub — check your internet connection and try again")
 	}
 	return err
@@ -535,22 +463,9 @@ func friendlyPushError(err error) error {
 	return friendlyAuthError(err)
 }
 
-// friendlyCloneError turns clone failures into a concrete next step. Cloning goes
-// over https:// using the token from our in-app GitHub sign-in, so the usual
-// cause is a missing or expired sign-in.
-func friendlyCloneError(remoteURL string, err error) error {
-	switch {
-	case fetchURL(remoteURL) == remoteURL && (strings.HasPrefix(remoteURL, "git@") || strings.HasPrefix(remoteURL, "ssh://")):
-		return fmt.Errorf("that’s an SSH address, which Author's Workshop can’t use. Use the https:// address instead, or sign in to GitHub and pick the book from your list")
-	case isAuthError(err):
-		return fmt.Errorf("couldn’t sign in to that repository. Sign in to GitHub and try again — your sign-in may have expired")
-	case errors.Is(err, transport.ErrRepositoryNotFound):
-		// Wrong URL, or a private repo this account can't see (GitHub hides which).
-		return fmt.Errorf("couldn’t find that repository. Check the address, and that the GitHub account you signed in with can open it")
-	case errors.Is(err, transport.ErrEmptyRemoteRepository):
-		return fmt.Errorf("that repository is empty, so there’s no book in it to open")
-	case isNetworkError(err):
-		return fmt.Errorf("couldn’t reach the server. Check your internet connection and that the address is correct")
-	}
-	return err
+
+// authFor returns the stored GitHub credential for remoteURL (see core.Auth).
+func authFor(remoteURL string) transport.AuthMethod {
+	login, token := githubCredentials()
+	return core.Auth(remoteURL, login, token)
 }

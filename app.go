@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"authors-workshop/core"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
@@ -115,7 +116,7 @@ func (a *App) SaveProjectMeta(projectPath string, meta ProjectMeta) (*ProjectMet
 	if meta.Focus == nil {
 		meta.Focus = defaultFocusSettings()
 	}
-	meta.ManuscriptFormat = normalizeFormat(meta.ManuscriptFormat)
+	meta.ManuscriptFormat = core.NormalizeFormat(meta.ManuscriptFormat)
 	if err := writeJSON(filepath.Join(projectPath, projectFile), meta); err != nil {
 		return nil, fmt.Errorf("could not save project: %w", err)
 	}
@@ -128,12 +129,12 @@ func (a *App) SaveProjectMeta(projectPath string, meta ProjectMeta) (*ProjectMet
 // filename references stored in order.json and outline.json are remapped to
 // match so nothing is orphaned. Returns the updated, saved meta.
 func (a *App) SetManuscriptFormat(projectPath, format string) (*ProjectMeta, error) {
-	newFormat := normalizeFormat(format)
+	newFormat := core.NormalizeFormat(format)
 	meta, err := readProjectMeta(projectPath)
 	if err != nil {
 		return nil, err
 	}
-	oldFormat := normalizeFormat(meta.ManuscriptFormat)
+	oldFormat := core.NormalizeFormat(meta.ManuscriptFormat)
 	if oldFormat == newFormat {
 		meta.ManuscriptFormat = newFormat
 		return a.SaveProjectMeta(projectPath, meta)
@@ -163,9 +164,9 @@ func (a *App) SetManuscriptFormat(projectPath, format string) (*ProjectMeta, err
 			if err != nil {
 				return nil, err
 			}
-			title, body := splitDoc(string(data), oldFormat)
+			title, body := core.SplitDoc(string(data), oldFormat)
 			newName := strings.TrimSuffix(name, filepath.Ext(name)) + newExt
-			if err := writeFileAtomic(filepath.Join(dir, newName), []byte(serializeDoc(title, body, newFormat))); err != nil {
+			if err := writeFileAtomic(filepath.Join(dir, newName), []byte(core.SerializeDoc(title, body, newFormat))); err != nil {
 				return nil, err
 			}
 			if newName != name {
@@ -225,12 +226,12 @@ func (a *App) SetManuscriptFormat(projectPath, format string) (*ProjectMeta, err
 // independent of how the manuscript is stored on disk. Returns the saved path,
 // or "" if the user cancels the save dialog.
 func (a *App) ExportManuscript(projectPath, format string) (string, error) {
-	exportFormat := normalizeFormat(format)
+	exportFormat := core.NormalizeFormat(format)
 	meta, err := readProjectMeta(projectPath)
 	if err != nil {
 		return "", err
 	}
-	storeFormat := normalizeFormat(meta.ManuscriptFormat)
+	storeFormat := core.NormalizeFormat(meta.ManuscriptFormat)
 
 	chapters, err := a.ListChapters(projectPath)
 	if err != nil {
@@ -264,7 +265,7 @@ func (a *App) ExportManuscript(projectPath, format string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		title, body := splitDoc(string(data), storeFormat)
+		title, body := core.SplitDoc(string(data), storeFormat)
 		if b.Len() > 0 {
 			b.WriteString("\n")
 		}
@@ -329,14 +330,14 @@ func listDocs(dir string) ([]ChapterInfo, error) {
 		if err != nil {
 			return nil, err
 		}
-		title, body := splitDoc(string(data), formatForExt(ext))
+		title, body := core.SplitDoc(string(data), core.FormatForExt(ext))
 		if title == "" {
 			title = strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
 		}
 		chapters = append(chapters, ChapterInfo{
 			Filename:  entry.Name(),
 			Title:     title,
-			WordCount: countWords(body),
+			WordCount: core.CountWords(body),
 		})
 	}
 	sort.Slice(chapters, func(i, j int) bool { return chapters[i].Filename < chapters[j].Filename })

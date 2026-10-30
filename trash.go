@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"authors-workshop/core"
 )
 
 // The trash lives inside the project folder so deleted work survives quitting
@@ -203,7 +205,7 @@ func docTitle(kind, name string, data []byte) string {
 			return c.Title
 		}
 	default:
-		if t, _ := splitDoc(string(data), formatForExt(filepath.Ext(name))); t != "" {
+		if t, _ := core.SplitDoc(string(data), core.FormatForExt(filepath.Ext(name))); t != "" {
 			return t
 		}
 	}

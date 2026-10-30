@@ -64,6 +64,17 @@ Notes:
 
 The `appstore` build tag switches support: `support.go` / `support_appstore.go` (Ko-fi link only in the direct download — Apple forbids outside payment links), and `tips_appstore.go` / `tips_other.go` (StoreKit 1 tip jar only in the App Store build, product IDs in `tips.go`, which must match App Store Connect). Both variants bind the same methods, so the frontend just shows whichever returns something. After touching tagged files, `go vet -tags appstore ./...` too.
 
+### The iPhone app (`ios/`)
+
+A separate, smaller SwiftUI app (bundle ID `com.authorsworkshop.ios`, iOS 17+, iPhone) that opens the same project folders: start screen (New / Open / Open from GitHub), then the project's chapters, each opening into a full-screen auto-saving editor. Swift owns the UI and all file access (coordinated reads/writes so iCloud Drive projects download first and never get written mid-sync). The shared Go code reaches it through gomobile:
+
+- `core/` — Wails-free code both apps use: `SplitDoc`/`SerializeDoc` (chapter title parsing), `SortByOrder` (order.json rules), the GitHub device-flow sign-in, and `Clone`. The Mac's `App` methods are thin wrappers over it; tokens are passed in, never read from a keychain, since each app stores its own.
+- `mobile/` — the gomobile façade over `core` (strings/ints/errors only; lists cross as JSON). Swift calls it through `ios/AuthorsWorkshop/Core.swift`.
+- `ios/build-core.sh` builds `ios/WorkshopCore.xcframework` (gitignored) — run it before opening `ios/AuthorsWorkshop.xcodeproj`, and again after changing `core/` or `mobile/`. Needs gomobile pinned to the last x/mobile that still allows Go 1.25: `go install golang.org/x/mobile/cmd/gomobile@1960c775504c && gomobile init` (a newer one bumps `go.mod` to 1.26).
+- Check: `xcodebuild -project ios/AuthorsWorkshop.xcodeproj -scheme AuthorsWorkshop -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`. Any change to `core/` must keep both apps building (`go vet ./...`, `go vet -tags appstore ./...`, and that).
+- The Xcode project uses a folder-synchronized group: new `.swift` files in `ios/AuthorsWorkshop/` are picked up automatically.
+- New Project goes into the app's iCloud Drive folder (container `iCloud.com.authorsworkshop.ios`, shown as "Author's Workshop" in iCloud Drive), falling back to the phone if iCloud is off. Clones go to the app's local Documents ("On My iPhone"), never iCloud, which can corrupt a `.git` folder. The open project is remembered as a bookmark and reopened on launch.
+
 ## Architecture
 
 ### The Go ⇄ frontend boundary

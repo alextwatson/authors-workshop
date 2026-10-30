@@ -6,9 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
+
+	"authors-workshop/core"
 )
 
 // ProjectMeta is the content of project.json at the root of a project folder.
@@ -162,7 +163,7 @@ func readProjectMeta(projectPath string) (ProjectMeta, error) {
 	if meta.Focus == nil {
 		meta.Focus = defaultFocusSettings()
 	}
-	meta.ManuscriptFormat = normalizeFormat(meta.ManuscriptFormat)
+	meta.ManuscriptFormat = core.NormalizeFormat(meta.ManuscriptFormat)
 	return meta, nil
 }
 
@@ -197,77 +198,12 @@ func scaffoldProject(dir string, meta ProjectMeta) error {
 	return nil
 }
 
-// normalizeFormat coerces a stored/incoming manuscript format to a known value,
-// defaulting anything unrecognised (including "") to markdown.
-func normalizeFormat(format string) string {
-	if format == "txt" {
-		return "txt"
-	}
-	return "md"
-}
-
 // manuscriptExt is the on-disk file extension for a manuscript format.
 func manuscriptExt(format string) string {
-	if normalizeFormat(format) == "txt" {
+	if core.NormalizeFormat(format) == "txt" {
 		return ".txt"
 	}
 	return ".md"
-}
-
-// formatForExt maps a manuscript file's extension back to its format.
-func formatForExt(ext string) string {
-	if strings.EqualFold(ext, ".txt") {
-		return "txt"
-	}
-	return "md"
-}
-
-// splitDoc separates a chapter/scene file into its title and body, so the
-// title can be edited and counted separately from the prose. In markdown the
-// title is the first "# heading"; in plain text it's the first non-empty line.
-func splitDoc(content, format string) (title, body string) {
-	lines := strings.Split(content, "\n")
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		isTxt := normalizeFormat(format) == "txt"
-		if !isTxt && !strings.HasPrefix(trimmed, "#") {
-			break
-		}
-		if isTxt {
-			// A txt title keeps a leading "#" — it's prose, not markdown.
-			title = trimmed
-		} else {
-			title = strings.TrimSpace(strings.TrimLeft(trimmed, "#"))
-		}
-		rest := lines[i+1:]
-		// Drop only the single blank separator serializeDoc writes, so blank
-		// lines the writer keeps at the top of the body survive.
-		if len(rest) > 0 && strings.TrimSpace(rest[0]) == "" {
-			rest = rest[1:]
-		}
-		return title, strings.Join(rest, "\n")
-	}
-	return "", content
-}
-
-// serializeDoc joins a title and body back into one file in the given format,
-// mirroring the frontend's serializeDoc.
-func serializeDoc(title, body, format string) string {
-	t := strings.TrimSpace(title)
-	if t == "" {
-		return body
-	}
-	if normalizeFormat(format) == "txt" {
-		return t + "\n\n" + body
-	}
-	return "# " + t + "\n\n" + body
-}
-
-func countWords(content string) int {
-	return len(strings.Fields(content))
 }
 
 // ManuscriptPart is a labeled Part/Act divider shown above the chapter it
@@ -300,21 +236,7 @@ func readManuscriptOrder(projectPath string) manuscriptOrder {
 }
 
 func sortDocsByOrder(docs []ChapterInfo, order []string) {
-	pos := make(map[string]int, len(order))
-	for i, f := range order {
-		pos[f] = i
-	}
-	sort.SliceStable(docs, func(i, j int) bool {
-		pi, iOK := pos[docs[i].Filename]
-		pj, jOK := pos[docs[j].Filename]
-		if iOK && jOK {
-			return pi < pj
-		}
-		if iOK != jOK {
-			return iOK
-		}
-		return docs[i].Filename < docs[j].Filename
-	})
+	core.SortByOrder(docs, func(d ChapterInfo) string { return d.Filename }, order)
 }
 
 // safeName guards against path traversal in filenames coming from the frontend.
