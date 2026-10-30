@@ -69,6 +69,14 @@ function setDragGhost(e: React.DragEvent, el: HTMLElement) {
     window.setTimeout(() => clone.remove(), 0);
 }
 
+// WebKit turns a mouse drag inside a text field into a drag of its draggable
+// card, so the text can't be selected. Make the card draggable only when the
+// press lands outside a field.
+function armCardDrag(e: React.MouseEvent) {
+    const t = e.target as HTMLElement;
+    (e.currentTarget as HTMLElement).draggable = !t.closest("input, textarea, select");
+}
+
 // Chapters hanging off a scene get folded into the spine right after it,
 // so chapter order always reads top to bottom.
 function normalizeNodes(ns: OutlineNode[]): OutlineNode[] {
@@ -996,13 +1004,8 @@ export default function OutlineView({ project, focusId }: Props) {
                                     dragOverKey === `card-${n.id}` ? "drag-over" : ""
                                 }`}
                                 draggable
+                                onMouseDown={armCardDrag}
                                 onDragStart={(e) => {
-                                    // Let text selection inside fields work normally.
-                                    const t = e.target as HTMLElement;
-                                    if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") {
-                                        e.preventDefault();
-                                        return;
-                                    }
                                     e.stopPropagation();
                                     setDragGhost(e, e.currentTarget as HTMLElement);
                                     dragData.current = { type: "node", index: i };
