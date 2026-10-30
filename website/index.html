@@ -99,6 +99,66 @@
   .hero .download { font-size: 16px; padding: 14px 28px; border-radius: 10px; }
   .fineprint { font-family: var(--ui); font-size: 13px; color: var(--text-faint); margin-top: 14px; }
 
+  /* Screenshots break out of the text column, up to the header's width */
+  .wide { width: min(960px, calc(100vw - 40px)); margin-left: 50%; transform: translateX(-50%); }
+  .shot {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-raised);
+    cursor: zoom-in;
+  }
+  .demo { margin-top: 0; margin-bottom: 72px; }
+  .gallery { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 24px; padding: 8px 0 64px; }
+  .gallery figure { margin: 0; flex: 0 1 calc((100% - 48px) / 3); min-width: 260px; }
+  .gallery figcaption, .demo figcaption {
+    font-family: var(--ui);
+    font-size: 13px;
+    color: var(--text-faint);
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  /* Lightbox */
+  .lightbox {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+  }
+  .lightbox[open] { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .lightbox::backdrop { background: rgba(10, 10, 11, 0.92); }
+  .lightbox-media {
+    width: calc(100vw - 160px);
+    height: calc(100vh - 120px);
+    object-fit: contain;
+  }
+  .lightbox-caption { font-family: var(--ui); font-size: 13px; color: var(--text-dim); margin-top: 14px; }
+  .lightbox button {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--bg-raised);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .lightbox button:hover { color: var(--text); border-color: var(--accent-dim); }
+  .lightbox .prev { left: 24px; top: 50%; transform: translateY(-50%); }
+  .lightbox .next { right: 24px; top: 50%; transform: translateY(-50%); }
+  .lightbox .close { top: 20px; right: 24px; width: 40px; height: 40px; }
+
   hr { border: 0; border-top: 1px solid var(--border); margin: 0; }
 
   .features { padding: 56px 0; display: grid; gap: 32px; }
@@ -124,6 +184,10 @@
     .hero { padding: 56px 0 56px; }
     h1 { font-size: 34px; }
     .tagline { font-size: 18px; }
+    .lightbox-media { width: calc(100vw - 32px); height: calc(100vh - 200px); }
+    .lightbox .prev, .lightbox .next { top: auto; bottom: 28px; transform: none; }
+    .lightbox .prev { left: calc(50% - 60px); }
+    .lightbox .next { right: calc(50% - 60px); }
   }
 </style>
 </head>
@@ -164,6 +228,11 @@
     <p class="fineprint">Apple Silicon &amp; Intel · Signed and notarized by Apple</p>
   </section>
 
+  <figure class="demo wide">
+    <video class="shot" src="/screenshots/focus-mode.mp4" poster="/screenshots/focus-mode-poster.jpg" width="1920" height="1080" autoplay muted loop playsinline aria-label="Writing a chapter, then switching on focus mode"></video>
+    <figcaption>Focus mode</figcaption>
+  </figure>
+
   <hr>
 
   <section class="features">
@@ -173,7 +242,7 @@
     </div>
     <div>
       <h2>Your whole book in one place</h2>
-      <p>Chapters and loose scenes, an outline, character sheets, a codex for your world, and an atlas for your maps.</p>
+      <p>Chapters and loose scenes, an outline, character sheets, a codex for your world, an atlas for your maps, and a note board for everything else.</p>
     </div>
     <div>
       <h2>Your books are yours</h2>
@@ -183,6 +252,16 @@
       <h2>Nothing watching</h2>
       <p>No account, no ads, no tracking. The app collects no data at all.</p>
     </div>
+  </section>
+
+  <section class="gallery wide">
+    <figure><img class="shot" src="/screenshots/manuscript.png" width="2560" height="1600" loading="lazy" alt="The manuscript, with chapters grouped into parts beside the editor"><figcaption>Manuscript</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/focus-mode.png" width="2560" height="1600" loading="lazy" alt="Focus mode, with every sentence dimmed except the one being written"><figcaption>Focus mode</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/outline.png" width="2560" height="1600" loading="lazy" alt="An outline of story points linked into a plot arc"><figcaption>Outline</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/character.png" width="2560" height="1600" loading="lazy" alt="A character sheet with attributes and an emotional arc"><figcaption>Characters</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/codex.png" width="2560" height="1600" loading="lazy" alt="A codex entry describing a city"><figcaption>Codex</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/map.png" width="2560" height="1600" loading="lazy" alt="A world map with pinned cities and marked territories"><figcaption>Atlas</figcaption></figure>
+    <figure><img class="shot" src="/screenshots/notes.png" width="2560" height="1600" loading="lazy" alt="A note board of colored sticky notes linked by lines"><figcaption>Note board</figcaption></figure>
   </section>
 
   <hr>
@@ -199,5 +278,64 @@
     <a href="/privacy">Privacy</a>
   </footer>
 </main>
+
+<dialog class="lightbox" aria-label="Screenshots">
+  <div class="lightbox-stage"></div>
+  <p class="lightbox-caption"></p>
+  <button class="prev" aria-label="Previous">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <button class="next" aria-label="Next">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <button class="close" aria-label="Close">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</dialog>
+
+<script>
+  // Click a screenshot or the demo video to view it large; arrows (or ←/→) step through them.
+  const shots = [...document.querySelectorAll('.shot')];
+  const box = document.querySelector('.lightbox');
+  const stage = box.querySelector('.lightbox-stage');
+  const caption = box.querySelector('.lightbox-caption');
+  let current = 0;
+
+  function show(i) {
+    current = (i + shots.length) % shots.length;
+    const shot = shots[current];
+    const media = document.createElement(shot.tagName === 'VIDEO' ? 'video' : 'img');
+    media.className = 'lightbox-media';
+    media.src = shot.getAttribute('src');
+    if (media.tagName === 'VIDEO') {
+      for (const attr of ['autoplay', 'muted', 'loop', 'playsinline']) media.setAttribute(attr, '');
+      media.muted = true;
+    } else {
+      media.alt = shot.alt;
+    }
+    stage.replaceChildren(media);
+    caption.textContent = shot.closest('figure').querySelector('figcaption').textContent;
+    if (!box.open) box.showModal();
+  }
+
+  shots.forEach((shot, i) => {
+    shot.tabIndex = 0;
+    shot.setAttribute('role', 'button');
+    shot.addEventListener('click', () => show(i));
+    shot.addEventListener('keydown', e => { if (e.key === 'Enter') show(i); });
+  });
+  box.querySelector('.prev').addEventListener('click', () => show(current - 1));
+  box.querySelector('.next').addEventListener('click', () => show(current + 1));
+  box.querySelector('.close').addEventListener('click', () => box.close());
+  box.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') show(current - 1);
+    if (e.key === 'ArrowRight') show(current + 1);
+  });
+  // Clicking the dark area around the picture closes it
+  box.addEventListener('click', e => {
+    if (e.target === box || e.target === stage) box.close();
+  });
+  box.addEventListener('close', () => stage.replaceChildren());
+</script>
 </body>
 </html>
