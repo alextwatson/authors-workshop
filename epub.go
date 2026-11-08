@@ -45,7 +45,9 @@ func (a *App) ExportEpub(projectPath string) (string, error) {
 	if dest == "" {
 		return "", nil // user cancelled
 	}
-	if err := writeFileAtomic(dest, data); err != nil {
+	// Written directly, not via writeFileAtomic: the sandbox only grants the
+	// file picked in the save dialog, so a temp file beside it is refused.
+	if err := os.WriteFile(dest, data, 0o644); err != nil {
 		return "", err
 	}
 	return dest, nil

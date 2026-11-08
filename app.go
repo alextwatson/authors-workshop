@@ -301,7 +301,9 @@ func (a *App) ExportManuscript(projectPath, format string) (string, error) {
 	if dest == "" {
 		return "", nil // user cancelled
 	}
-	if err := writeFileAtomic(dest, []byte(b.String())); err != nil {
+	// Written directly, not via writeFileAtomic: the sandbox only grants the
+	// file picked in the save dialog, so a temp file beside it is refused.
+	if err := os.WriteFile(dest, []byte(b.String()), 0o644); err != nil {
 		return "", err
 	}
 	return dest, nil
