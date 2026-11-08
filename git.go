@@ -1,13 +1,11 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"authors-workshop/core"
 	"github.com/go-git/go-git/v5"
@@ -67,12 +65,12 @@ func (a *App) GitStatus(projectPath string) (GitState, error) {
 		return st, nil // not a repo yet
 	}
 	st.IsRepo = true
-	st.Branch = currentBranch(repo)
-	if u := originURL(repo); u != "" {
+	st.Branch = core.CurrentBranch(repo)
+	if u := core.OriginURL(repo); u != "" {
 		st.HasRemote = true
 		st.RemoteURL = u
 	}
-	if n, err := changeCount(repo); err == nil && n > 0 {
+	if n, err := core.ChangeCount(repo); err == nil && n > 0 {
 		st.Dirty = true
 		st.ChangeCount = n
 	}
@@ -199,73 +197,19 @@ func (a *App) OpenURL(url string) {
 	runtime.BrowserOpenURL(a.ctx, url)
 }
 
-// GitPush publishes local commits to origin, recording the upstream on first
-// push so the ahead/behind counts have something to compare against.
+// GitPush publishes local commits to origin (see core.Push).
 func (a *App) GitPush(projectPath string) (GitState, error) {
-	repo, err := git.PlainOpen(projectPath)
-	if err != nil {
-		return GitState{}, err
-	}
-	remoteURL := originURL(repo)
-	if remoteURL == "" {
-		return GitState{}, fmt.Errorf("this book isn’t connected to GitHub yet")
-	}
-	branch := currentBranch(repo)
-	ref := plumbing.NewBranchReferenceName(branch)
-	ctx, cancel := context.WithTimeout(context.Background(), core.NetworkTimeout)
-	defer cancel()
-	err = repo.PushContext(ctx, &git.PushOptions{
-		RemoteName: "origin",
-		RemoteURL:  core.FetchURL(remoteURL),
-		RefSpecs:   []config.RefSpec{config.RefSpec(ref + ":" + ref)},
-		Auth:       authFor(core.FetchURL(remoteURL)),
-	})
-	if err != nil && !errors.Is(err, git.NoErrAlreadyUpToDate) {
+	login, token := githubCredentials()
+	if err := core.Push(projectPath, login, token); err != nil {
 		return GitState{}, friendlyPushError(err)
-	}
-	if cfg, err := repo.Config(); err == nil {
-		if _, ok := cfg.Branches[branch]; !ok {
-			repo.CreateBranch(&config.Branch{Name: branch, Remote: "origin", Merge: ref})
-		}
 	}
 	return a.GitStatus(projectPath)
 }
 
-// GitPull fast-forwards to the latest version on origin. Uncommitted edits are
-// refused up front: go-git moves the branch before it updates the files, so a
-// pull that stopped halfway would leave the writer's edits looking like they
-// undo the incoming changes.
+// GitPull fast-forwards to the latest version on origin (see core.Pull).
 func (a *App) GitPull(projectPath string) (GitState, error) {
-	repo, err := git.PlainOpen(projectPath)
-	if err != nil {
-		return GitState{}, err
-	}
-	remoteURL := originURL(repo)
-	if remoteURL == "" {
-		return GitState{}, fmt.Errorf("this book isn’t connected to GitHub yet")
-	}
-	if n, err := changeCount(repo); err != nil {
-		return GitState{}, err
-	} else if n > 0 {
-		return GitState{}, fmt.Errorf("save a version of your recent changes first, then get the latest")
-	}
-	wt, err := repo.Worktree()
-	if err != nil {
-		return GitState{}, err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), core.NetworkTimeout)
-	defer cancel()
-	err = wt.PullContext(ctx, &git.PullOptions{
-		RemoteName:    "origin",
-		RemoteURL:     core.FetchURL(remoteURL),
-		ReferenceName: plumbing.NewBranchReferenceName(currentBranch(repo)),
-		Auth:          authFor(core.FetchURL(remoteURL)),
-	})
-	switch {
-	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
-	case errors.Is(err, git.ErrNonFastForwardUpdate):
-		return GitState{}, fmt.Errorf("this book has changed both here and on GitHub since it was last synced, and Author's Workshop can’t combine the two automatically. Back up from the computer with the newest work, then get the latest everywhere else")
-	default:
+	login, token := githubCredentials()
+	if err := core.Pull(projectPath, login, token); err != nil {
 		return GitState{}, friendlyAuthError(err)
 	}
 	return a.GitStatus(projectPath)
@@ -302,96 +246,10 @@ func (a *App) GitLog(projectPath string, limit int) ([]GitCommitInfo, error) {
 	return commits, nil
 }
 
-// commitAll stages every change — new, edited and deleted files, respecting
-// .gitignore — and commits it. Reports false, with no commit, when nothing changed.
+// commitAll commits every change, named for the signed-in GitHub account if
+// git has no identity (see core.CommitAll).
 func commitAll(repo *git.Repository, msg string) (bool, error) {
-	wt, err := repo.Worktree()
-	if err != nil {
-		return false, err
-	}
-	status, err := wt.Status()
-	if err != nil {
-		return false, err
-	}
-	changed := false
-	for path, fs := range status {
-		if fs.Worktree == git.Unmodified {
-			changed = changed || fs.Staging != git.Unmodified
-			continue
-		}
-		changed = true
-		if fs.Worktree == git.Deleted {
-			_, err = wt.Remove(path)
-		} else {
-			_, err = wt.Add(path)
-		}
-		if err != nil {
-			return false, err
-		}
-	}
-	if !changed {
-		return false, nil
-	}
-	_, err = wt.Commit(msg, &git.CommitOptions{Author: commitAuthor(repo)})
-	return err == nil, err
-}
-
-// commitAuthor names who made a commit. Git's own identity is used if the writer
-// has one set; inside the sandbox there's no ~/.gitconfig to read, so it falls
-// back to the GitHub account, then to a neutral name.
-func commitAuthor(repo *git.Repository) *object.Signature {
-	sig := &object.Signature{When: time.Now()}
-	if cfg, err := repo.ConfigScoped(config.GlobalScope); err == nil {
-		sig.Name, sig.Email = cfg.User.Name, cfg.User.Email
-	}
-	if sig.Name == "" || sig.Email == "" {
-		if login := currentAccount().Login; login != "" {
-			sig.Name, sig.Email = login, login+"@users.noreply.github.com"
-		} else {
-			sig.Name, sig.Email = "Author's Workshop", "writer@authorsworkshop.invalid"
-		}
-	}
-	return sig
-}
-
-// currentBranch is the branch HEAD points at, even before its first commit.
-func currentBranch(repo *git.Repository) string {
-	ref, err := repo.Reference(plumbing.HEAD, false)
-	if err != nil {
-		return ""
-	}
-	if ref.Type() == plumbing.SymbolicReference {
-		return ref.Target().Short()
-	}
-	return "HEAD" // detached
-}
-
-// originURL is the "origin" remote's address, or "" if there isn't one.
-func originURL(repo *git.Repository) string {
-	remote, err := repo.Remote("origin")
-	if err != nil || len(remote.Config().URLs) == 0 {
-		return ""
-	}
-	return remote.Config().URLs[0]
-}
-
-// changeCount is the number of new, edited or deleted paths not yet committed.
-func changeCount(repo *git.Repository) (int, error) {
-	wt, err := repo.Worktree()
-	if err != nil {
-		return 0, err
-	}
-	status, err := wt.Status()
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, fs := range status {
-		if fs.Staging != git.Unmodified || fs.Worktree != git.Unmodified {
-			n++
-		}
-	}
-	return n, nil
+	return core.CommitAll(repo, msg, currentAccount().Login)
 }
 
 // aheadBehind counts commits on the branch and not its upstream (ahead), and the
@@ -457,12 +315,11 @@ func friendlyAuthError(err error) error {
 // friendlyPushError adds the one push-specific case — GitHub has commits this
 // computer doesn't — to friendlyAuthError.
 func friendlyPushError(err error) error {
-	if strings.Contains(err.Error(), "non-fast-forward") || errors.Is(err, git.ErrForceNeeded) {
+	if errors.Is(err, core.ErrBehind) {
 		return fmt.Errorf("GitHub has newer changes than this computer. Get the latest first, then back up again")
 	}
 	return friendlyAuthError(err)
 }
-
 
 // authFor returns the stored GitHub credential for remoteURL (see core.Auth).
 func authFor(remoteURL string) transport.AuthMethod {

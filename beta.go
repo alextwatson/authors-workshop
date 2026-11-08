@@ -121,7 +121,7 @@ func shareTarget(projectPath string) (repo, token string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("back up this book to GitHub before sharing it")
 	}
-	repo = core.RepoFromRemote(originURL(r))
+	repo = core.RepoFromRemote(core.OriginURL(r))
 	if repo == "" {
 		return "", "", fmt.Errorf("back up this book to GitHub before sharing it")
 	}

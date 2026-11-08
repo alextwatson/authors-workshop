@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/config"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	githttp "github.com/go-git/go-git/v5/plumbing/transport/http"
 )
@@ -113,4 +116,191 @@ func friendlyCloneError(remoteURL string, err error) error {
 		return fmt.Errorf("couldn’t reach the server. Check your internet connection and that the address is correct")
 	}
 	return err
+}
+
+// ErrLocalChanges means the book has edits that aren't in a saved version yet,
+// so getting the latest is refused (see Pull). Each app words it its own way.
+var ErrLocalChanges = errors.New("save a version of your recent changes first, then get the latest")
+
+// Pull fast-forwards dir to the latest version on origin, authenticating with
+// the GitHub credential if it's a github.com address. Uncommitted edits are
+// refused up front: go-git moves the branch before it updates the files, so a
+// pull that stopped halfway would leave the writer's edits looking like they
+// undo the incoming changes. Already up to date is not an error.
+func Pull(dir, login, token string) error {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return err
+	}
+	remoteURL := OriginURL(repo)
+	if remoteURL == "" {
+		return fmt.Errorf("this book isn’t connected to GitHub yet")
+	}
+	if n, err := ChangeCount(repo); err != nil {
+		return err
+	} else if n > 0 {
+		return ErrLocalChanges
+	}
+	wt, err := repo.Worktree()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), NetworkTimeout)
+	defer cancel()
+	err = wt.PullContext(ctx, &git.PullOptions{
+		RemoteName:    "origin",
+		RemoteURL:     FetchURL(remoteURL),
+		ReferenceName: plumbing.NewBranchReferenceName(CurrentBranch(repo)),
+		Auth:          Auth(FetchURL(remoteURL), login, token),
+	})
+	switch {
+	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
+		return nil
+	case errors.Is(err, git.ErrNonFastForwardUpdate):
+		return fmt.Errorf("this book has changed both here and on GitHub since it was last synced, and Author's Workshop can’t combine the two automatically. Back up from the computer with the newest work, then get the latest everywhere else")
+	}
+	return err
+}
+
+// ErrBehind means GitHub has commits this copy doesn't, so a push was refused.
+var ErrBehind = errors.New("GitHub has newer changes than this copy of the book")
+
+// Push publishes local commits to origin, recording the upstream on first push
+// so ahead/behind counts have something to compare against. Already up to date
+// is not an error; GitHub being ahead is ErrBehind.
+func Push(dir, login, token string) error {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return err
+	}
+	remoteURL := OriginURL(repo)
+	if remoteURL == "" {
+		return fmt.Errorf("this book isn’t connected to GitHub yet")
+	}
+	branch := CurrentBranch(repo)
+	ref := plumbing.NewBranchReferenceName(branch)
+	ctx, cancel := context.WithTimeout(context.Background(), NetworkTimeout)
+	defer cancel()
+	err = repo.PushContext(ctx, &git.PushOptions{
+		RemoteName: "origin",
+		RemoteURL:  FetchURL(remoteURL),
+		RefSpecs:   []config.RefSpec{config.RefSpec(ref + ":" + ref)},
+		Auth:       Auth(FetchURL(remoteURL), login, token),
+	})
+	switch {
+	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
+	case strings.Contains(err.Error(), "non-fast-forward"), errors.Is(err, git.ErrForceNeeded):
+		return ErrBehind
+	default:
+		return err
+	}
+	if cfg, err := repo.Config(); err == nil {
+		if _, ok := cfg.Branches[branch]; !ok {
+			repo.CreateBranch(&config.Branch{Name: branch, Remote: "origin", Merge: ref})
+		}
+	}
+	return nil
+}
+
+// CommitAll stages every change — new, edited and deleted files, respecting
+// .gitignore — and commits it, reporting whether there was anything to commit.
+// login is the GitHub account, used to name the author when git has no identity.
+func CommitAll(repo *git.Repository, msg, login string) (bool, error) {
+	wt, err := repo.Worktree()
+	if err != nil {
+		return false, err
+	}
+	status, err := wt.Status()
+	if err != nil {
+		return false, err
+	}
+	changed := false
+	for path, fs := range status {
+		if fs.Worktree == git.Unmodified {
+			changed = changed || fs.Staging != git.Unmodified
+			continue
+		}
+		changed = true
+		if fs.Worktree == git.Deleted {
+			_, err = wt.Remove(path)
+		} else {
+			_, err = wt.Add(path)
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	if !changed {
+		return false, nil
+	}
+	_, err = wt.Commit(msg, &git.CommitOptions{Author: commitAuthor(repo, login)})
+	return err == nil, err
+}
+
+// commitAuthor names who made a commit. Git's own identity is used if the writer
+// has one set; inside the sandbox (or on a phone) there's no ~/.gitconfig to
+// read, so it falls back to the GitHub account, then to a neutral name.
+func commitAuthor(repo *git.Repository, login string) *object.Signature {
+	sig := &object.Signature{When: time.Now()}
+	if cfg, err := repo.ConfigScoped(config.GlobalScope); err == nil {
+		sig.Name, sig.Email = cfg.User.Name, cfg.User.Email
+	}
+	if sig.Name == "" || sig.Email == "" {
+		if login != "" && login != CredentialSentinel {
+			sig.Name, sig.Email = login, login+"@users.noreply.github.com"
+		} else {
+			sig.Name, sig.Email = "Author's Workshop", "writer@authorsworkshop.invalid"
+		}
+	}
+	return sig
+}
+
+// Remote is the "origin" address of the repository at dir, or "" if dir isn't
+// a repository or has no remote.
+func Remote(dir string) string {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return ""
+	}
+	return OriginURL(repo)
+}
+
+// CurrentBranch is the checked-out branch's short name, or "HEAD" if detached.
+func CurrentBranch(repo *git.Repository) string {
+	ref, err := repo.Reference(plumbing.HEAD, false)
+	if err != nil {
+		return ""
+	}
+	if ref.Type() == plumbing.SymbolicReference {
+		return ref.Target().Short()
+	}
+	return "HEAD" // detached
+}
+
+// OriginURL is the "origin" remote's address, or "" if there isn't one.
+func OriginURL(repo *git.Repository) string {
+	remote, err := repo.Remote("origin")
+	if err != nil || len(remote.Config().URLs) == 0 {
+		return ""
+	}
+	return remote.Config().URLs[0]
+}
+
+// ChangeCount is the number of new, edited or deleted paths not yet committed.
+func ChangeCount(repo *git.Repository) (int, error) {
+	wt, err := repo.Worktree()
+	if err != nil {
+		return 0, err
+	}
+	status, err := wt.Status()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, fs := range status {
+		if fs.Staging != git.Unmodified || fs.Worktree != git.Unmodified {
+			n++
+		}
+	}
+	return n, nil
 }
