@@ -165,245 +165,11 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
     }
 
     const repoURL = status ? webURL(status.remoteUrl) : "";
+    const showReaders = !!status?.hasRemote && !!status.signedIn && repoURL.includes("github.com/");
 
-    return (
+    // Feedback sits right under the status banner, where the writer is looking.
+    const feedback = (
         <>
-            <p className="subtitle">
-                Save snapshots of your book as you write — so you can look back at, or
-                return to, any earlier draft — and back them up to GitHub so your work is
-                safe and on all your devices.
-            </p>
-
-            {/* Not turned on yet. */}
-            {status && !status.isRepo && (
-                <div className="settings-form">
-                    <p className="subtitle">
-                        Turn this on to start keeping a history of your drafts. It just saves
-                        snapshots inside your project folder — nothing leaves your computer
-                        until you choose to back up to GitHub.
-                    </p>
-                    <div className="export-buttons">
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => run("Version history turned on.", () => GitInit(projectPath))}
-                        >
-                            Turn on version history
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {status && status.isRepo && (
-                <div className="settings-form">
-                    {/* Plain-language status of where the book currently lives. */}
-                    {!status.hasRemote ? (
-                        <div className="git-banner info">
-                            Your version history is saved on <strong>this computer only</strong>.
-                            Back up to GitHub below to keep it safe online.
-                        </div>
-                    ) : status.ahead > 0 ? (
-                        <div className="git-banner warn">
-                            <span>
-                                {status.ahead} saved version{status.ahead === 1 ? "" : "s"} not backed
-                                up to GitHub yet.
-                            </span>
-                            <button type="button" disabled={busy} onClick={() => run("Backed up to GitHub.", () => GitPush(projectPath))}>
-                                Back up now
-                            </button>
-                        </div>
-                    ) : status.dirty ? (
-                        <div className="git-banner info">
-                            You have changes that aren’t saved as a version yet.
-                        </div>
-                    ) : (
-                        <div className="git-banner ok">
-                            <span>✓ Your book is backed up to GitHub.</span>
-                            {repoURL && (
-                                <button type="button" className="linklike" onClick={() => OpenURL(repoURL)}>
-                                    View on GitHub
-                                </button>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Save a version (also backs up when connected). */}
-                    <label>
-                        What changed? (optional)
-                        <input
-                            value={commitMsg}
-                            placeholder="e.g. Finished chapter 3 draft"
-                            disabled={busy}
-                            onChange={(e) => setCommitMsg(e.target.value)}
-                            onKeyDown={blurOnEnter}
-                        />
-                    </label>
-                    <div className="export-buttons">
-                        <button type="button" disabled={busy || !status.dirty} onClick={saveVersion}>
-                            Save a version
-                        </button>
-                    </div>
-                    <p className="subtitle">
-                        {status.hasRemote
-                            ? "Records a snapshot and backs it up to GitHub in one step."
-                            : "Records a snapshot you can return to later."}
-                    </p>
-
-                    {/* GitHub connection. */}
-                    {status.hasRemote ? (
-                        <>
-                            <div className="settings-subhead">GitHub</div>
-                            <p className="subtitle">
-                                Connected{" "}
-                                {repoURL ? (
-                                    <button type="button" className="linklike" onClick={() => OpenURL(repoURL)}>
-                                        {repoURL.replace(/^https?:\/\//, "")}
-                                    </button>
-                                ) : (
-                                    "to your repository"
-                                )}
-                                . Your versions back up here when you save.
-                            </p>
-                            <div className="export-buttons">
-                                <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => run("Updated from GitHub.", () => GitPull(projectPath))}
-                                >
-                                    Get latest from GitHub
-                                </button>
-                                <button type="button" className="linklike" onClick={() => setShowLink((v) => !v)}>
-                                    Change or disconnect
-                                </button>
-                            </div>
-                            {showLink && (
-                                <>
-                                    <label>
-                                        Repository web address
-                                        <input
-                                            value={remote}
-                                            disabled={busy}
-                                            onChange={(e) => {
-                                                setRemoteDirty(true);
-                                                setRemote(e.target.value);
-                                            }}
-                                            onKeyDown={blurOnEnter}
-                                        />
-                                    </label>
-                                    <div className="export-buttons">
-                                        <button
-                                            type="button"
-                                            disabled={busy || remote.trim() === (status.remoteUrl || "")}
-                                            onClick={() =>
-                                                run("Repository updated.", () => GitSetRemote(projectPath, remote)).then(() => setRemoteDirty(false))
-                                            }
-                                        >
-                                            Update
-                                        </button>
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() =>
-                                                run("Disconnected from GitHub.", () => GitSetRemote(projectPath, "")).then(() => {
-                                                    setRemoteDirty(false);
-                                                    setShowLink(false);
-                                                })
-                                            }
-                                        >
-                                            Disconnect
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                            {status.signedIn && repoURL.includes("github.com/") && (
-                                <BetaReadersSettings projectPath={projectPath} />
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <div className="settings-subhead">Back up to GitHub</div>
-
-                            {login ? (
-                                <GitHubCodePrompt login={login} />
-                            ) : !status.signedIn ? (
-                                <>
-                                    <p className="subtitle">
-                                        Sign in to GitHub to keep your book backed up online. A short code
-                                        will appear — confirm it in your browser, and you’re done. You only
-                                        do this once on this computer.
-                                    </p>
-                                    <div className="export-buttons">
-                                        <button type="button" disabled={busy} onClick={signIn}>
-                                            Sign in to GitHub
-                                        </button>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="subtitle">
-                                        Signed in{status.githubUser ? ` as ${status.githubUser}` : ""}. Create
-                                        a free, <strong>private</strong> repository (only you can see it) and
-                                        back up your book to it.
-                                    </p>
-                                    <div className="export-buttons">
-                                        <button
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => run("Backed up to GitHub.", () => GitCreateRepo(projectPath))}
-                                        >
-                                            Back up to GitHub
-                                        </button>
-                                        <button type="button" className="linklike" onClick={() => setShowLink((v) => !v)}>
-                                            I already have a repository
-                                        </button>
-                                    </div>
-                                    {showLink && (
-                                        <>
-                                            <label>
-                                                Repository web address
-                                                <input
-                                                    value={remote}
-                                                    placeholder="https://github.com/you/your-novel.git"
-                                                    disabled={busy}
-                                                    onChange={(e) => {
-                                                        setRemoteDirty(true);
-                                                        setRemote(e.target.value);
-                                                    }}
-                                                    onKeyDown={blurOnEnter}
-                                                />
-                                            </label>
-                                            <div className="export-buttons">
-                                                <button
-                                                    type="button"
-                                                    disabled={busy || !remote.trim()}
-                                                    onClick={connectRemote}
-                                                >
-                                                    Connect &amp; back up
-                                                </button>
-                                            </div>
-                                        </>
-                                    )}
-                                </>
-                            )}
-                        </>
-                    )}
-
-                    {history.length > 0 && (
-                        <div className="git-history">
-                            <div className="subtitle">Recent versions</div>
-                            <ul>
-                                {history.map((c) => (
-                                    <li key={c.hash}>
-                                        <span className="git-history-date">{c.date}</span>
-                                        <span className="git-history-msg">{c.message}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    )}
-                </div>
-            )}
-
             {busy && (
                 <div className="save-status saving">
                     {login ? "Waiting for you to confirm on GitHub…" : "Working…"}
@@ -412,5 +178,213 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
             {message && !busy && <div className="save-status saved">{message}</div>}
             {error && <div className="save-status error">{error}</div>}
         </>
+    );
+
+    // The address field for linking an existing repository (or changing it).
+    const remoteField = (placeholder?: string) => (
+        <input
+            value={remote}
+            placeholder={placeholder}
+            disabled={busy}
+            onChange={(e) => {
+                setRemoteDirty(true);
+                setRemote(e.target.value);
+            }}
+            onKeyDown={blurOnEnter}
+        />
+    );
+
+    if (status && !status.isRepo) {
+        return (
+            <div className="settings-form git-settings">
+                <p className="subtitle">
+                    Keep snapshots of your drafts so you can return to any earlier version.
+                    Everything stays on this computer until you choose to back up to GitHub.
+                </p>
+                <div className="export-buttons">
+                    <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => run("Version history turned on.", () => GitInit(projectPath))}
+                    >
+                        Turn on version history
+                    </button>
+                </div>
+                {feedback}
+            </div>
+        );
+    }
+
+    if (!status) return error ? <div className="save-status error">{error}</div> : null;
+
+    return (
+        <div className="settings-form git-settings">
+            {/* Where the book stands, in one line. */}
+            <div className="git-group">
+                {!status.hasRemote ? (
+                    <div className="git-banner info">Saved on this computer only.</div>
+                ) : status.ahead > 0 ? (
+                    <div className="git-banner warn">
+                        <span>
+                            {status.ahead} version{status.ahead === 1 ? "" : "s"} not yet backed up.
+                        </span>
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => run("Backed up to GitHub.", () => GitPush(projectPath))}
+                        >
+                            Back up now
+                        </button>
+                    </div>
+                ) : status.dirty ? (
+                    <div className="git-banner info">You have changes not yet saved as a version.</div>
+                ) : (
+                    <div className="git-banner ok">✓ Backed up to GitHub.</div>
+                )}
+                {feedback}
+            </div>
+
+            {/* Save a version (also backs up when connected). */}
+            <div className="git-group">
+                <div className="settings-subhead">Save a version</div>
+                <div className="git-save-row">
+                    <input
+                        value={commitMsg}
+                        placeholder="What changed? e.g. Finished chapter 3"
+                        disabled={busy}
+                        onChange={(e) => setCommitMsg(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter" && status.dirty && !busy) saveVersion();
+                        }}
+                    />
+                    <button type="button" disabled={busy || !status.dirty} onClick={saveVersion}>
+                        Save version
+                    </button>
+                </div>
+                <p className="git-hint">
+                    {status.hasRemote
+                        ? "Saves a snapshot and backs it up to GitHub."
+                        : "Saves a snapshot you can return to later."}
+                </p>
+            </div>
+
+            {/* GitHub connection. */}
+            <div className="git-group">
+                <div className="settings-subhead">GitHub</div>
+                {status.hasRemote ? (
+                    <>
+                        <div className="git-remote-row">
+                            {repoURL ? (
+                                <button type="button" className="git-repo-link" onClick={() => OpenURL(repoURL)}>
+                                    {repoURL.replace(/^https?:\/\//, "")}
+                                </button>
+                            ) : (
+                                <span className="git-repo-link">Your repository</span>
+                            )}
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => run("Updated from GitHub.", () => GitPull(projectPath))}
+                            >
+                                Get latest
+                            </button>
+                        </div>
+                        <button type="button" className="git-quiet-link" onClick={() => setShowLink((v) => !v)}>
+                            {showLink ? "Done" : "Change or disconnect"}
+                        </button>
+                        {showLink && (
+                            <>
+                                {remoteField()}
+                                <div className="export-buttons">
+                                    <button
+                                        type="button"
+                                        disabled={busy || remote.trim() === (status.remoteUrl || "")}
+                                        onClick={() =>
+                                            run("Repository updated.", () => GitSetRemote(projectPath, remote)).then(() =>
+                                                setRemoteDirty(false)
+                                            )
+                                        }
+                                    >
+                                        Update
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            run("Disconnected from GitHub.", () => GitSetRemote(projectPath, "")).then(() => {
+                                                setRemoteDirty(false);
+                                                setShowLink(false);
+                                            })
+                                        }
+                                    >
+                                        Disconnect
+                                    </button>
+                                </div>
+                            </>
+                        )}
+                    </>
+                ) : login ? (
+                    <GitHubCodePrompt login={login} />
+                ) : !status.signedIn ? (
+                    <>
+                        <p className="git-hint">
+                            Sign in once to keep your book backed up online and on all your devices.
+                        </p>
+                        <div className="export-buttons">
+                            <button type="button" disabled={busy} onClick={signIn}>
+                                Sign in to GitHub
+                            </button>
+                        </div>
+                    </>
+                ) : (
+                    <>
+                        <p className="git-hint">
+                            Signed in{status.githubUser ? ` as ${status.githubUser}` : ""}. This creates a
+                            private repository only you can see.
+                        </p>
+                        <div className="export-buttons">
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => run("Backed up to GitHub.", () => GitCreateRepo(projectPath))}
+                            >
+                                Back up to GitHub
+                            </button>
+                        </div>
+                        <button type="button" className="git-quiet-link" onClick={() => setShowLink((v) => !v)}>
+                            I already have a repository
+                        </button>
+                        {showLink && (
+                            <div className="git-save-row">
+                                {remoteField("https://github.com/you/your-novel.git")}
+                                <button type="button" disabled={busy || !remote.trim()} onClick={connectRemote}>
+                                    Connect
+                                </button>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+
+            {history.length > 0 && (
+                <div className="git-group">
+                    <div className="settings-subhead">Recent versions</div>
+                    <ul className="git-list git-history">
+                        {history.map((c) => (
+                            <li key={c.hash}>
+                                <span className="git-history-msg">{c.message}</span>
+                                <span className="git-history-date">{c.date}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
+            {showReaders && (
+                <div className="git-group">
+                    <BetaReadersSettings projectPath={projectPath} />
+                </div>
+            )}
+        </div>
     );
 }

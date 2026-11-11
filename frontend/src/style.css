@@ -119,6 +119,33 @@ button.primary:hover {
   font-size: calc(14px * var(--text-scale, 1));
 }
 
+/* Secondary ways in (GitHub, a shared book): quiet text links under the two
+   main buttons. */
+.startup-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  color: var(--text-faint);
+  font-size: calc(13px * var(--text-scale, 1));
+}
+
+.startup-more button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.startup-more button:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .startup form {
   display: flex;
   gap: 10px;
@@ -1620,35 +1647,141 @@ button.primary:hover {
   color: var(--accent-dim);
 }
 
-.git-history {
-  margin-top: 4px;
+/* Backup & version history: calm groups separated by hairlines. */
+.settings-form.git-settings {
+  gap: 0;
+  margin-top: 16px;
 }
 
-.git-history ul {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
+.git-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 
-.git-history li {
+.git-group + .git-group {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.git-group .settings-subhead {
+  margin-top: 0;
+}
+
+.git-group .save-status:empty {
+  display: none;
+}
+
+.git-hint {
+  margin: 0;
+  color: var(--text-faint);
+  font-size: calc(12px * var(--text-scale, 1));
+  line-height: 1.5;
+}
+
+/* An input with its button alongside. */
+.git-save-row {
   display: flex;
+  gap: 8px;
+}
+
+.git-save-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.git-save-row button {
+  flex-shrink: 0;
+}
+
+.git-remote-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+}
+
+.git-repo-link {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
   font-size: calc(13px * var(--text-scale, 1));
-  color: var(--text-dim);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.git-repo-link:hover {
+  background: none;
+  color: var(--accent);
+}
+
+.git-quiet-link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.git-quiet-link:hover {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Boxed list shared by recent versions and beta readers. */
+.git-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-raised);
+}
+
+.git-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-size: calc(13px * var(--text-scale, 1));
+  color: var(--text);
+}
+
+.git-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.git-list .linklike {
+  font-size: calc(12px * var(--text-scale, 1));
+  color: var(--text-faint);
+  text-decoration: none;
+}
+
+.git-list .linklike:hover {
+  color: var(--danger);
 }
 
 .git-history-date {
   flex-shrink: 0;
-  font-family: var(--font-mono, monospace);
   font-size: calc(12px * var(--text-scale, 1));
   color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .git-history-msg {
-  color: var(--text);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1656,21 +1789,6 @@ button.primary:hover {
 
 /* --- Beta readers --- */
 
-.beta-readers {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.beta-readers li {
-  display: flex;
-  justify-content: space-between;
-  font-size: calc(13px * var(--text-scale, 1));
-  color: var(--text);
-}
 
 .beta-link {
   max-width: 100%;

@@ -220,7 +220,7 @@ export default function StartupScreen({ onProjectReady }: Props) {
                 <form onSubmit={handleCreate}>
                     <input
                         autoFocus
-                        placeholder="Project name, e.g. My Novel"
+                        placeholder="Book title, e.g. My Novel"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         disabled={busy}
@@ -348,26 +348,32 @@ export default function StartupScreen({ onProjectReady }: Props) {
                     )}
                 </div>
             ) : (
-                <div className="actions">
-                    <button className="primary" onClick={() => setMode("naming")} disabled={busy}>
-                        New Project
-                    </button>
-                    <button onClick={handleOpen} disabled={busy}>
-                        Open Project
-                    </button>
-                    <button onClick={openGitHub} disabled={busy}>
-                        Open from GitHub
-                    </button>
-                    <button
-                        onClick={() => {
-                            setError("");
-                            setMode("shared");
-                        }}
-                        disabled={busy}
-                    >
-                        Open a Shared Book
-                    </button>
-                </div>
+                <>
+                    <div className="actions">
+                        <button className="primary" onClick={() => setMode("naming")} disabled={busy}>
+                            New Book
+                        </button>
+                        <button onClick={handleOpen} disabled={busy}>
+                            Open Book
+                        </button>
+                    </div>
+                    <div className="startup-more">
+                        <button type="button" onClick={openGitHub} disabled={busy}>
+                            Open from GitHub
+                        </button>
+                        <span aria-hidden>·</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setError("");
+                                setMode("shared");
+                            }}
+                            disabled={busy}
+                        >
+                            Open a book shared with you
+                        </button>
+                    </div>
+                </>
             )}
 
             {busy && (

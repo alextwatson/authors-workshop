@@ -66,14 +66,13 @@ export default function BetaReadersSettings({ projectPath }: { projectPath: stri
     return (
         <>
             <div className="settings-subhead">Beta readers</div>
-            <p className="subtitle">
-                Share this book with readers you trust. Each one gets a personal link to read it
-                in Author's Workshop on their iPhone or Mac. They see what you’ve backed up to
-                GitHub, only the chapters, and can’t change anything.
+            <p className="git-hint">
+                Give a trusted reader a personal link to your backed-up chapters. They can read
+                on iPhone or Mac, but can’t change anything.
             </p>
 
             {readers.length > 0 && (
-                <ul className="beta-readers">
+                <ul className="git-list beta-readers">
                     {readers.map((r) => (
                         <li key={r.id}>
                             <span>{r.name}</span>
@@ -98,21 +97,18 @@ export default function BetaReadersSettings({ projectPath }: { projectPath: stri
                 </div>
             )}
 
-            <label>
-                Reader’s name
+            <div className="git-save-row">
                 <input
                     value={name}
-                    placeholder="e.g. Sam"
+                    placeholder="Reader’s name, e.g. Sam"
                     disabled={busy}
                     onChange={(e) => setName(e.target.value)}
                     onKeyDown={(e) => {
-                        if (e.key === "Enter" && name.trim()) add();
+                        if (e.key === "Enter" && name.trim() && !busy) add();
                     }}
                 />
-            </label>
-            <div className="export-buttons">
                 <button type="button" disabled={busy || !name.trim()} onClick={add}>
-                    Share with reader
+                    Share
                 </button>
             </div>
             {error && <div className="save-status error">{error}</div>}
