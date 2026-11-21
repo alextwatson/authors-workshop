@@ -316,6 +316,13 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
         const ta = textareaRef.current;
         const mk = markerRef.current;
         if (!ta || !mk) return;
+        // The backdrop's top padding means a real caret line never sits at
+        // offset 0, so 0 past the start means the marker couldn't be measured.
+        // Stay put rather than jumping to the top of the chapter.
+        if (mk.offsetTop <= 0 && caret > 0) {
+            syncBackdropScroll();
+            return;
+        }
         const target = mk.offsetTop - ta.clientHeight / 2;
         const max = ta.scrollHeight - ta.clientHeight;
         ta.scrollTop = Math.max(0, Math.min(target, max));
@@ -417,9 +424,13 @@ function renderBackdrop(
         </span>
     );
     if (!dim && !marker) {
+        // Keyed by length so every edit swaps in a fresh node rather than
+        // patching one in place: older WebKit, on deleting a line's last
+        // character, repaints only the now zero-width line and leaves the old
+        // glyph on screen. A removed node always repaints its whole old area.
         return (
             <>
-                {body}
+                <span key={body.length}>{body}</span>
                 {trailer}
             </>
         );
@@ -435,7 +446,8 @@ function renderBackdrop(
             // The marker gives typewriter scrolling the caret line's offsetTop.
             // On an empty line an empty span collapses (no line box) and its
             // offsetTop drifts to the top/bottom, so seed it with a zero-width
-            // word joiner — harmless there since the line has nothing to wrap.
+            // space — harmless there since the line has nothing to wrap. (Not a
+            // word joiner: older WebKit drops that entirely, leaving no box.)
             // On a non-empty line inject nothing: the line's own text supplies
             // the box, and a stray char (absent from the textarea) would make
             // the backdrop wrap differently and drift out of alignment.
@@ -446,7 +458,7 @@ function renderBackdrop(
                 <span className={cls} key={idx}>
                     {text.slice(0, local)}
                     <span className="caret-marker" ref={markerRef}>
-                        {emptyLine ? "⁠" : ""}
+                        {emptyLine ? "​" : ""}
                     </span>
                     {text.slice(local)}
                 </span>
