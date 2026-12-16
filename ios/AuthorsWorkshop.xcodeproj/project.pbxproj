@@ -18,7 +18,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A1000000000000000000D001 /* AuthorsWorkshop */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AuthorsWorkshop; sourceTree = "<group>"; };
+		A1000000000000000000D001 /* AuthorsWorkshop */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AuthorsWorkshop;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */

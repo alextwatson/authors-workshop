@@ -54,6 +54,10 @@ export function GitClone(arg1) {
   return window['go']['main']['App']['GitClone'](arg1);
 }
 
+export function GitCombine(arg1) {
+  return window['go']['main']['App']['GitCombine'](arg1);
+}
+
 export function GitCommit(arg1, arg2) {
   return window['go']['main']['App']['GitCommit'](arg1, arg2);
 }

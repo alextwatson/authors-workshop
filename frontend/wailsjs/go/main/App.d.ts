@@ -28,6 +28,8 @@ export function ExportManuscript(arg1:string,arg2:string):Promise<string>;
 
 export function GitClone(arg1:string):Promise<main.Project>;
 
+export function GitCombine(arg1:string):Promise<main.CombineResult>;
+
 export function GitCommit(arg1:string,arg2:string):Promise<main.GitState>;
 
 export function GitCreateRepo(arg1:string):Promise<main.GitState>;

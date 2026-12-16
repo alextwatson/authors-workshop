@@ -126,7 +126,8 @@ var ErrLocalChanges = errors.New("save a version of your recent changes first, t
 // the GitHub credential if it's a github.com address. Uncommitted edits are
 // refused up front: go-git moves the branch before it updates the files, so a
 // pull that stopped halfway would leave the writer's edits looking like they
-// undo the incoming changes. Already up to date is not an error.
+// undo the incoming changes. Already up to date is not an error; a copy that
+// has versions GitHub lacks is ErrDiverged (see Combine).
 func Pull(dir, login, token string) error {
 	repo, err := git.PlainOpen(dir)
 	if err != nil {
@@ -157,7 +158,7 @@ func Pull(dir, login, token string) error {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
 		return nil
 	case errors.Is(err, git.ErrNonFastForwardUpdate):
-		return fmt.Errorf("this book has changed both here and on GitHub since it was last synced, and Author's Workshop can’t combine the two automatically. Back up from the computer with the newest work, then get the latest everywhere else")
+		return ErrDiverged
 	}
 	return err
 }
@@ -167,7 +168,8 @@ var ErrBehind = errors.New("GitHub has newer changes than this copy of the book"
 
 // Push publishes local commits to origin, recording the upstream on first push
 // so ahead/behind counts have something to compare against. Already up to date
-// is not an error; GitHub being ahead is ErrBehind.
+// is not an error; GitHub being ahead is ErrBehind, or ErrDiverged if this copy
+// is also ahead of GitHub (see Combine).
 func Push(dir, login, token string) error {
 	repo, err := git.PlainOpen(dir)
 	if err != nil {
@@ -190,6 +192,11 @@ func Push(dir, login, token string) error {
 	switch {
 	case err == nil, errors.Is(err, git.NoErrAlreadyUpToDate):
 	case strings.Contains(err.Error(), "non-fast-forward"), errors.Is(err, git.ErrForceNeeded):
+		// Note what GitHub has, so Diverged can tell whether the two copies split.
+		fetch(ctx, repo, remoteURL, branch, login, token)
+		if Diverged(dir) {
+			return ErrDiverged
+		}
 		return ErrBehind
 	default:
 		return err
@@ -210,6 +217,16 @@ func CommitAll(repo *git.Repository, msg, login string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	changed, err := stageAll(wt)
+	if err != nil || !changed {
+		return false, err
+	}
+	_, err = wt.Commit(msg, &git.CommitOptions{Author: commitAuthor(repo, login)})
+	return err == nil, err
+}
+
+// stageAll stages every change, reporting whether anything is staged.
+func stageAll(wt *git.Worktree) (bool, error) {
 	status, err := wt.Status()
 	if err != nil {
 		return false, err
@@ -230,11 +247,7 @@ func CommitAll(repo *git.Repository, msg, login string) (bool, error) {
 			return false, err
 		}
 	}
-	if !changed {
-		return false, nil
-	}
-	_, err = wt.Commit(msg, &git.CommitOptions{Author: commitAuthor(repo, login)})
-	return err == nil, err
+	return changed, nil
 }
 
 // commitAuthor names who made a commit. Git's own identity is used if the writer

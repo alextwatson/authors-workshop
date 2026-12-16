@@ -8,7 +8,6 @@ struct AuthorsWorkshopApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .preferredColorScheme(.dark)
                 .tint(Theme.accent)
         }
     }
@@ -19,12 +18,14 @@ struct AuthorsWorkshopApp: App {
 /// reader link (https://authorsworkshop.app/read#…) opens the shared book.
 struct RootView: View {
     @EnvironmentObject private var store: ProjectStore
+    @AppStorage(ReaderSettings.themeKey) private var readerTheme = ReaderTheme.dark
 
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             if let project = store.project {
                 ChapterListView(project: project)
+                    .id(project.url) // a fresh list (and highlight store) per book
             } else if store.restored {
                 StartView()
             }
@@ -39,6 +40,8 @@ struct RootView: View {
                 .background(Theme.bg.opacity(0.92).ignoresSafeArea())
             }
         }
+        // Dark, like the Mac, except a shared book read on paper.
+        .preferredColorScheme(store.project?.isReader == true ? ReaderPalette.of(readerTheme).scheme : .dark)
         .task { await store.restore() }
         .onOpenURL { url in
             guard url.host() == "authorsworkshop.app", url.path().hasPrefix("/read") else { return }

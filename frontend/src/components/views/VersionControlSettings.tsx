@@ -7,6 +7,7 @@ import {
     GitSetRemote,
     GitPush,
     GitPull,
+    GitCombine,
     GitLog,
     OpenURL,
     GitHubStartLogin,
@@ -69,7 +70,9 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [projectPath]);
 
-    // Shared wrapper for a backend call that returns fresh status.
+    // Shared wrapper for a backend call that returns fresh status. A failed
+    // call still refreshes the status: a refused backup or update may have just
+    // learned that the book changed in two places, which shows "Combine both".
     async function run(okMessage: string, fn: () => Promise<main.GitState>) {
         setBusy(true);
         setError("");
@@ -77,6 +80,29 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
         try {
             await load(await fn());
             if (okMessage) setMessage(okMessage);
+        } catch (err) {
+            setError(String(err));
+            GitStatus(projectPath).then(load, () => {});
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    // Join this computer's versions and GitHub's when the book changed in both
+    // places, then say what (if anything) was set aside to compare.
+    async function combine() {
+        setBusy(true);
+        setError("");
+        setMessage("");
+        try {
+            const res = await GitCombine(projectPath);
+            await load(res.state);
+            let msg = "Combined with GitHub and backed up.";
+            if (res.copies?.length)
+                msg += ` Where both places changed the same passage, GitHub’s version was added alongside to compare (${res.copies.length === 1 ? "1 copy" : `${res.copies.length} copies`}).`;
+            if (res.kept?.length)
+                msg += ` ${res.kept.join(", ")} kept this computer’s version; GitHub’s is still in the version history.`;
+            setMessage(msg);
         } catch (err) {
             setError(String(err));
         } finally {
@@ -98,7 +124,8 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
                     st = await GitPush(projectPath);
                     setMessage("Version saved and backed up to GitHub.");
                 } catch (err) {
-                    setError(`Saved on this computer, but couldn’t reach GitHub: ${err}`);
+                    setError(`Saved on this computer, but couldn’t back up: ${err}`);
+                    st = await GitStatus(projectPath); // may now show "Combine both"
                 }
             } else {
                 setMessage("Version saved on this computer.");
@@ -223,6 +250,13 @@ export default function VersionControlSettings({ projectPath }: { projectPath: s
             <div className="git-group">
                 {!status.hasRemote ? (
                     <div className="git-banner info">Saved on this computer only.</div>
+                ) : status.diverged ? (
+                    <div className="git-banner warn">
+                        <span>Changed both here and on GitHub since the last sync.</span>
+                        <button type="button" disabled={busy} onClick={combine}>
+                            Combine both
+                        </button>
+                    </div>
                 ) : status.ahead > 0 ? (
                     <div className="git-banner warn">
                         <span>

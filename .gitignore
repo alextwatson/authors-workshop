@@ -7,3 +7,4 @@ build/darwin/*.provisionprofile
 .wrangler
 ios/WorkshopCore.xcframework
 xcuserdata/
+build/ios

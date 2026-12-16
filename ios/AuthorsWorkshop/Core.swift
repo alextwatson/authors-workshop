@@ -83,6 +83,48 @@ enum Core {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    /// Fast-forwards a writer's book to the latest version on GitHub. Refuses if
+    /// the book has edits GitHub doesn't have. Blocks, so call off the main thread.
+    static func pull(_ dir: URL, login: String, token: String) throws {
+        var error: NSError?
+        _ = MobilePull(dir.path, login, token, &error)
+        if let error { throw error }
+    }
+
+    /// Saves the phone's edits as a version and sends it to GitHub. Blocks, so
+    /// call off the main thread.
+    static func backUp(_ dir: URL, login: String, token: String) throws {
+        var error: NSError?
+        _ = MobileBackUp(dir.path, login, token, &error)
+        if let error { throw error }
+    }
+
+    /// Joins the phone's versions and GitHub's into one history and backs it up,
+    /// for a book edited in two places since it last synced. Returns a note about
+    /// anything set aside to compare, or "". Blocks, so call off the main thread.
+    static func combine(_ dir: URL, login: String, token: String) throws -> String {
+        var error: NSError?
+        let note = MobileCombine(dir.path, login, token, &error)
+        if let error { throw error }
+        return note
+    }
+
+    /// Whether the phone and GitHub were last seen each holding versions the
+    /// other doesn't, so Combine is needed. No network.
+    static func needsCombine(_ dir: URL) -> Bool {
+        MobileNeedsCombine(dir.path)
+    }
+
+    /// How many files have been edited on the phone since the last version.
+    static func localChanges(_ dir: URL) -> Int {
+        MobileLocalChanges(dir.path)
+    }
+
+    /// The GitHub repository ("owner/name") the book is backed up to, or "".
+    static func githubRepo(_ dir: URL) -> String {
+        MobileGitHubRepo(dir.path)
+    }
+
     // MARK: Beta readers
 
     /// Downloads the book a beta reader link points to into a new folder inside

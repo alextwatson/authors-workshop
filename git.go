@@ -11,7 +11,6 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
-	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/plumbing/transport"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -24,9 +23,8 @@ import (
 // flow (github.go); the token lives in the app's own keychain item and is handed
 // to go-git for every network operation on a github.com address.
 //
-// The one thing go-git can't do is merge, so "get latest" only fast-forwards.
-// A book edited in two places since the last sync gets a plain explanation
-// rather than a merge.
+// go-git can't merge, so "get latest" only fast-forwards. A book edited in two
+// places since the last sync is combined by GitCombine instead (core/combine.go).
 
 // GitState is a snapshot of a project's git status for the settings UI.
 type GitState struct {
@@ -38,6 +36,7 @@ type GitState struct {
 	ChangeCount int    `json:"changeCount"` // number of changed/untracked paths
 	Ahead       int    `json:"ahead"`       // commits not yet pushed to origin
 	Behind      int    `json:"behind"`      // commits on origin not yet pulled
+	Diverged    bool   `json:"diverged"`    // both of the above: needs GitCombine
 	SignedIn    bool   `json:"signedIn"`    // is a GitHub credential available?
 	GitHubUser  string `json:"githubUser"`  // the signed-in GitHub username, if known
 }
@@ -74,7 +73,8 @@ func (a *App) GitStatus(projectPath string) (GitState, error) {
 		st.Dirty = true
 		st.ChangeCount = n
 	}
-	st.Ahead, st.Behind = aheadBehind(repo, st.Branch)
+	st.Ahead, st.Behind = core.AheadBehind(repo, st.Branch)
+	st.Diverged = st.Ahead > 0 && st.Behind > 0
 	return st, nil
 }
 
@@ -210,9 +210,29 @@ func (a *App) GitPush(projectPath string) (GitState, error) {
 func (a *App) GitPull(projectPath string) (GitState, error) {
 	login, token := githubCredentials()
 	if err := core.Pull(projectPath, login, token); err != nil {
-		return GitState{}, friendlyAuthError(err)
+		return GitState{}, friendlyPushError(err)
 	}
 	return a.GitStatus(projectPath)
+}
+
+// CombineResult is what GitCombine reports: the fresh status, plus the files
+// it had to add or keep by hand (see core.CombineResult).
+type CombineResult struct {
+	State  GitState `json:"state"`
+	Copies []string `json:"copies"`
+	Kept   []string `json:"kept"`
+}
+
+// GitCombine joins this computer's versions and GitHub's into one history and
+// backs it up (see core.Combine), for a book edited in two places at once.
+func (a *App) GitCombine(projectPath string) (CombineResult, error) {
+	login, token := githubCredentials()
+	res, err := core.Combine(projectPath, login, token)
+	if err != nil {
+		return CombineResult{}, friendlyPushError(err)
+	}
+	st, err := a.GitStatus(projectPath)
+	return CombineResult{State: st, Copies: res.Copies, Kept: res.Kept}, err
 }
 
 // GitLog returns the most recent commits, newest first, for the history list.
@@ -252,54 +272,6 @@ func commitAll(repo *git.Repository, msg string) (bool, error) {
 	return core.CommitAll(repo, msg, currentAccount().Login)
 }
 
-// aheadBehind counts commits on the branch and not its upstream (ahead), and the
-// reverse (behind). Without an upstream both are zero. A book's history is
-// small enough that walking both ancestries outright is cheap.
-func aheadBehind(repo *git.Repository, branch string) (ahead, behind int) {
-	cfg, err := repo.Config()
-	if err != nil {
-		return 0, 0
-	}
-	b, ok := cfg.Branches[branch]
-	if !ok || b.Remote == "" || b.Merge == "" {
-		return 0, 0
-	}
-	local, err := repo.Reference(plumbing.NewBranchReferenceName(branch), true)
-	if err != nil {
-		return 0, 0
-	}
-	upstream, err := repo.Reference(plumbing.NewRemoteReferenceName(b.Remote, b.Merge.Short()), true)
-	if err != nil {
-		return 0, 0
-	}
-	mine, theirs := ancestors(repo, local.Hash()), ancestors(repo, upstream.Hash())
-	for h := range mine {
-		if !theirs[h] {
-			ahead++
-		}
-	}
-	for h := range theirs {
-		if !mine[h] {
-			behind++
-		}
-	}
-	return ahead, behind
-}
-
-// ancestors is the set of commits reachable from h, h included.
-func ancestors(repo *git.Repository, h plumbing.Hash) map[plumbing.Hash]bool {
-	seen := map[plumbing.Hash]bool{}
-	c, err := repo.CommitObject(h)
-	if err != nil {
-		return seen
-	}
-	object.NewCommitPreorderIter(c, nil, nil).ForEach(func(c *object.Commit) error {
-		seen[c.Hash] = true
-		return nil
-	})
-	return seen
-}
-
 // friendlyAuthError rewrites credential and connection failures into a plain
 // next step, leaving other errors untouched.
 func friendlyAuthError(err error) error {
@@ -312,10 +284,13 @@ func friendlyAuthError(err error) error {
 	return err
 }
 
-// friendlyPushError adds the one push-specific case — GitHub has commits this
-// computer doesn't — to friendlyAuthError.
+// friendlyPushError adds the sync cases — GitHub has versions this computer
+// doesn't, or both have versions the other lacks — to friendlyAuthError.
 func friendlyPushError(err error) error {
-	if errors.Is(err, core.ErrBehind) {
+	switch {
+	case errors.Is(err, core.ErrDiverged):
+		return fmt.Errorf("this book changed both here and on GitHub since it was last synced. Use Combine both to bring the two together")
+	case errors.Is(err, core.ErrBehind):
 		return fmt.Errorf("GitHub has newer changes than this computer. Get the latest first, then back up again")
 	}
 	return friendlyAuthError(err)

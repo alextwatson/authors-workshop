@@ -11,8 +11,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"authors-workshop/core"
+	"github.com/go-git/go-git/v5"
 )
 
 // Doc is a chapter file split into its title and prose.
@@ -150,6 +153,103 @@ func Clone(parentDir, remoteURL, login, token string) (string, error) {
 		return "", fmt.Errorf("that repository isn’t an Author's Workshop project, so the downloaded copy was removed")
 	}
 	return dest, nil
+}
+
+// Pull fast-forwards a writer's book to the latest version on GitHub. Edits
+// made on the phone that GitHub doesn't have are refused, since the phone
+// can't back them up yet. Blocks, so call it off the main thread.
+func Pull(dir, login, token string) error {
+	err := core.Pull(dir, login, token)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, core.ErrLocalChanges):
+		return fmt.Errorf("this book has changes made on this iPhone that aren’t on GitHub yet, so getting the latest would overwrite them. Back up first, then get the latest")
+	}
+	return friendlyGitHubError(err)
+}
+
+// Combine joins the phone's versions and GitHub's into one history and backs
+// it up, for a book edited in two places since it last synced (see
+// core.Combine). It returns a sentence for the writer about anything it had to
+// set aside, or "" if everything combined cleanly. Blocks, so call it off the
+// main thread.
+func Combine(dir, login, token string) (string, error) {
+	res, err := core.Combine(dir, login, token)
+	if err != nil {
+		return "", friendlyGitHubError(err)
+	}
+	var notes []string
+	if n := len(res.Copies); n > 0 {
+		notes = append(notes, fmt.Sprintf("Where both places changed the same passage, GitHub’s version was added alongside as %s to compare.", plural(n, "a separate copy", fmt.Sprintf("%d separate copies", n))))
+	}
+	if n := len(res.Kept); n > 0 {
+		notes = append(notes, fmt.Sprintf("%d %s (like the outline or settings) kept this iPhone’s version; GitHub’s is still in the version history.", n, plural(n, "file", "files")))
+	}
+	return strings.Join(notes, " "), nil
+}
+
+// NeedsCombine reports, without going online, whether the phone and GitHub
+// were last seen each holding versions the other doesn't.
+func NeedsCombine(dir string) bool {
+	return core.Diverged(dir)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+func friendlyGitHubError(err error) error {
+	switch {
+	case errors.Is(err, core.ErrDiverged):
+		return fmt.Errorf("this book changed both on this iPhone and on GitHub since it was last synced. Use Combine both to bring the two together")
+	case core.IsAuthError(err):
+		return fmt.Errorf("couldn’t sign in to GitHub. Sign in again and try once more")
+	case core.IsNetworkError(err):
+		return fmt.Errorf("couldn’t reach GitHub. Check your internet connection and try again")
+	}
+	return err
+}
+
+// BackUp saves every edit made on the phone as a version and sends it to
+// GitHub. If GitHub has changes the phone doesn't, the edits are still saved
+// as a version here, but can't be sent until the book is in step again.
+// Blocks, so call it off the main thread.
+func BackUp(dir, login, token string) error {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return err
+	}
+	if _, err := core.CommitAll(repo, "Edited on iPhone "+time.Now().Format("2006-01-02 15:04"), login); err != nil {
+		return err
+	}
+	err = core.Push(dir, login, token)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, core.ErrBehind):
+		return fmt.Errorf("GitHub has newer changes than this iPhone. Your edits are saved here as a version; use Combine both to bring the two together")
+	}
+	return friendlyGitHubError(err)
+}
+
+// LocalChanges counts the files edited on the phone since the last version.
+func LocalChanges(dir string) int {
+	repo, err := git.PlainOpen(dir)
+	if err != nil {
+		return 0
+	}
+	n, _ := core.ChangeCount(repo)
+	return n
+}
+
+// GitHubRepo is the "owner/name" of the GitHub repository the book is backed
+// up to, or "" if it isn't a repository with a GitHub remote.
+func GitHubRepo(dir string) string {
+	return core.RepoFromRemote(core.Remote(dir))
 }
 
 // ReaderClone downloads the book a beta reader link points to into a new

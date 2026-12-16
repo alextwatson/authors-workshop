@@ -20,7 +20,7 @@ struct GitHubCloneView: View {
     var body: some View {
         VStack(spacing: 16) {
             if let login {
-                codePrompt(login)
+                GitHubCodePrompt(login: login)
             } else if byAddress {
                 addressForm
             } else if account == nil {
@@ -55,21 +55,6 @@ struct GitHubCloneView: View {
                 .buttonStyle(PrimaryButtonStyle())
             Button("Cancel", action: onCancel)
                 .buttonStyle(SecondaryButtonStyle())
-        }
-    }
-
-    private func codePrompt(_ login: MobileLogin) -> some View {
-        VStack(spacing: 12) {
-            note("Enter this code on GitHub:")
-            Text(login.userCode)
-                .font(.system(.title, design: .monospaced).weight(.semibold))
-                .foregroundStyle(Theme.text)
-                .textSelection(.enabled)
-            Button("Copy Code and Open GitHub") {
-                UIPasteboard.general.string = login.userCode
-                if let url = URL(string: login.verificationURI) { openURL(url) }
-            }
-            .buttonStyle(PrimaryButtonStyle())
         }
     }
 
@@ -158,13 +143,7 @@ struct GitHubCloneView: View {
         error = nil
         Task {
             do {
-                let started = try await Task.detached { try Core.startLogin() }.value
-                login = started
-                UIPasteboard.general.string = started.userCode
-                if let url = URL(string: started.verificationURI) { openURL(url) }
-                let result = try await Task.detached { try Core.finishLogin(started) }.value
-                Keychain.write(login: result.login, token: result.token)
-                account = result
+                account = try await GitHubSignIn.run(openURL: openURL) { login = $0 }
                 login = nil
                 busy = false
                 await loadRepos()
