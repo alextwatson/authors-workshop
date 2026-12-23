@@ -39,6 +39,7 @@ import { parseCodexEntry, serializeCodexEntry } from "./codex";
 import { parseDoc, serializeDoc, TextMatch } from "./components/DocEditor";
 import { Section } from "./components/Sidebar";
 import { flushSaves } from "./flush";
+import { Link } from "./links";
 import { parseNoteBoard, serializeNoteBoard } from "./noteboard";
 import { parseOutlines, serializeOutlines } from "./outline";
 
@@ -112,6 +113,11 @@ function field<K extends string>(label: string, owner: Record<K, string>, key: K
     const text = owner[key];
     if (!text || !text.trim()) return [];
     return [{ label, text, set: (next) => (owner[key] = next as Record<K, string>[K]) }];
+}
+
+// Only the notes: a link's target is a filename, not something the writer typed.
+function linkNotes(links: Link[]): SearchField[] {
+    return links.flatMap((l) => field("connections", l, "note"));
 }
 
 // --- matching ---------------------------------------------------------------
@@ -412,6 +418,7 @@ function docFromCharacter(filename: string, source: Source): SearchDoc {
             ...field("bio", c, "bio"),
             ...c.attrs.flatMap((a) => field(a.label.trim() || "attribute", a, "value")),
             ...c.arc.flatMap((p) => field("arc", p, "text")),
+            ...linkNotes(c.links),
         ],
     };
 }
@@ -429,6 +436,7 @@ function docFromCodexEntry(filename: string, source: Source): SearchDoc {
             ...field("pronunciation", e, "pronunciation"),
             ...field("category", e, "category"),
             ...field("text", e, "body"),
+            ...linkNotes(e.links),
         ],
     };
 }

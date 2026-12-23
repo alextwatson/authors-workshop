@@ -1,13 +1,15 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
     DeleteCodexEntry,
     ListCodexEntries,
+    NextFilename,
     ReadCodexEntry,
     WriteCodexEntry,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { emptyCodexEntry, parseCodexEntry, serializeCodexEntry } from "../../codex";
-import { nextNumberedJson } from "../../docnames";
+import { DocEditorHandle } from "../DocEditor";
+import { Section } from "../Sidebar";
 import CodexEditor from "../CodexEditor";
 import AtlasView from "../AtlasView";
 
@@ -16,6 +18,7 @@ interface Props {
     // Where to land on arrival, set by search results: "codex:<file>" opens
     // that entry, "atlas" switches to the map.
     focusId?: string | null;
+    onNavigate: (section: Section, focusId?: string | null) => void;
 }
 
 type Tab = "codex" | "atlas";
@@ -46,12 +49,13 @@ function groupByCategory(entries: EntryRef[]): { category: string; entries: Entr
     return names.map((category) => ({ category, entries: groups.get(category)! }));
 }
 
-export default function WorldBuildingView({ project, focusId }: Props) {
+export default function WorldBuildingView({ project, focusId, onNavigate }: Props) {
     const [tab, setTab] = useState<Tab>("codex");
     const [entries, setEntries] = useState<EntryRef[]>([]);
     const [active, setActive] = useState<string | null>(null);
     const [listOpen, setListOpen] = useState(true);
     const [error, setError] = useState("");
+    const editorRef = useRef<DocEditorHandle | null>(null);
 
     useEffect(() => {
         ListCodexEntries(project.path)
@@ -86,11 +90,8 @@ export default function WorldBuildingView({ project, focusId }: Props) {
 
     async function newEntry() {
         setError("");
-        const { filename } = nextNumberedJson(
-            entries.map((e) => e.filename),
-            "entry"
-        );
         try {
+            const filename = await NextFilename(project.path, "codex");
             await WriteCodexEntry(project.path, filename, serializeCodexEntry(emptyCodexEntry()));
             setEntries((es) => [...es, { filename, title: "", category: "" }]);
             setActive(filename);
@@ -102,6 +103,7 @@ export default function WorldBuildingView({ project, focusId }: Props) {
     async function deleteEntry(filename: string) {
         setError("");
         try {
+            if (active === filename) editorRef.current?.discard();
             await DeleteCodexEntry(project.path, filename);
             const next = entries.filter((e) => e.filename !== filename);
             setEntries(next);
@@ -210,12 +212,20 @@ export default function WorldBuildingView({ project, focusId }: Props) {
                         )}
                         {active ? (
                             <CodexEditor
+                                handleRef={editorRef}
                                 key={active}
+                                projectPath={project.path}
+                                filename={active}
                                 read={() => ReadCodexEntry(project.path, active)}
                                 write={(content) => WriteCodexEntry(project.path, active, content)}
                                 onSaved={(info) => onSaved(active, info)}
                                 fallbackTitle={active.replace(/\.json$/, "")}
                                 categories={categories}
+                                onOpenLink={(t) =>
+                                    t.kind === "codex"
+                                        ? setActive(t.filename)
+                                        : onNavigate("characters", t.filename)
+                                }
                             />
                         ) : (
                             <div className="view">

@@ -5,6 +5,7 @@ import {
     ListChapters,
     ListScenes,
     ListTrash,
+    NextFilename,
     PromoteSceneToChapter,
     ReadChapter,
     ReadOutline,
@@ -16,7 +17,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import DocEditor, { serializeDoc } from "../DocEditor";
-import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
+import { defaultDocTitle, newDocTitle, newId } from "../../docnames";
 import { useFlush } from "../../flush";
 import { blurOnEnter } from "../../ui";
 import {
@@ -132,7 +133,6 @@ export default function OutlineView({ project, focusId }: Props) {
     const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
     const format = project.meta.manuscriptFormat || "md";
-    const ext = format === "txt" ? ".txt" : ".md";
 
     // The outline currently on the board; falls back to the first, and
     // parseOutlines guarantees at least one, so `active` is only null pre-load.
@@ -177,12 +177,6 @@ export default function OutlineView({ project, focusId }: Props) {
                 const original = parseOutlines(json);
                 const inList = (kind: DocKind, file: string) =>
                     (kind === "scene" ? sceneList : chapterList).some((d) => d.filename === file);
-                // A doc converted from the Manuscript view keeps its filename
-                // but switches folders — flip the outline ref's kind to match.
-                const flipKind = (kind: DocKind, file: string): DocKind => {
-                    const other: DocKind = kind === "scene" ? "chapter" : "scene";
-                    return !inList(kind, file) && inList(other, file) ? other : kind;
-                };
                 // Files that are neither on disk nor in the trash are gone for
                 // good (trash emptied or app restarted) — drop their outline
                 // objects so the spine reconnects around them.
@@ -191,6 +185,13 @@ export default function OutlineView({ project, focusId }: Props) {
                     trashList.some(
                         (t) => t.kind === kind && t.filename === file && t.projectPath === project.path
                     );
+                // A doc converted from the Manuscript view keeps its filename
+                // but switches folders — flip the outline ref's kind to match,
+                // even if the doc has been trashed since.
+                const flipKind = (kind: DocKind, file: string): DocKind => {
+                    const other: DocKind = kind === "scene" ? "chapter" : "scene";
+                    return !exists(kind, file) && exists(other, file) ? other : kind;
+                };
                 const cleaned = original.map((o) => {
                     let parsed = o.nodes.map((n) => ({
                         ...n,
@@ -448,13 +449,13 @@ export default function OutlineView({ project, focusId }: Props) {
 
     async function createDoc(kind: DocKind, title: string, body: string): Promise<string> {
         if (kind === "scene") {
-            const { filename, number } = nextNumberedFilename(scenes, "scene", ext);
-            await WriteScene(project.path, filename, serializeDoc(title || `Scene ${number}`, body, format));
+            const filename = await NextFilename(project.path, "scene");
+            await WriteScene(project.path, filename, serializeDoc(title || newDocTitle("scene", scenes), body, format));
             setScenes(await ListScenes(project.path));
             return filename;
         }
-        const { filename, number } = nextNumberedFilename(chapters, "chapter", ext);
-        await WriteChapter(project.path, filename, serializeDoc(title || `Chapter ${number}`, body, format));
+        const filename = await NextFilename(project.path, "chapter");
+        await WriteChapter(project.path, filename, serializeDoc(title || newDocTitle("chapter", chapters), body, format));
         setChapters(await ListChapters(project.path));
         return filename;
     }

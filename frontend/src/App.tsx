@@ -127,7 +127,12 @@ export default function App() {
                 ) : section === "characters" ? (
                     <CharactersView key={revision} project={project} focusId={focusId} onNavigate={navigate} />
                 ) : section === "worldbuilding" ? (
-                    <WorldBuildingView key={revision} project={project} focusId={focusId} />
+                    <WorldBuildingView
+                        key={revision}
+                        project={project}
+                        focusId={focusId}
+                        onNavigate={navigate}
+                    />
                 ) : section === "noteboard" ? (
                     <NoteBoardView key={revision} project={project} focusId={focusId} />
                 ) : (
