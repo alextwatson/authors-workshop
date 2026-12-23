@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { main } from "../wailsjs/go/models";
+import { TextMatch } from "./components/DocEditor";
 import StartupScreen from "./components/StartupScreen";
 import Sidebar, { Section } from "./components/Sidebar";
 import ManuscriptView from "./components/views/ManuscriptView";
@@ -21,6 +22,10 @@ export default function App() {
     // bidirectional Outline <-> Emotional Arc hyperlinks and by search results.
     // Its shape is per-section; see each view's focusId handling.
     const [focusId, setFocusId] = useState<string | null>(null);
+    // The text a search result pointed at inside that document.
+    const [focusMatch, setFocusMatch] = useState<TextMatch | null>(null);
+    // Goes up when search and replace rewrites files, so the open view rereads them.
+    const [revision, setRevision] = useState(0);
     const [sidebarOpen, setSidebarOpen] = useState(true);
     // Focus mode strips all chrome down to the page you're writing on. It only
     // applies in the manuscript editor; Esc leaves it.
@@ -29,9 +34,10 @@ export default function App() {
     // The character or codex entry being read over the manuscript, if any.
     const [lore, setLore] = useState<LoreRef | null>(null);
 
-    function navigate(to: Section, focus: string | null = null) {
+    function navigate(to: Section, focus: string | null = null, match: TextMatch | null = null) {
         setSection(to);
         setFocusId(focus);
+        setFocusMatch(match);
         setLore(null);
     }
 
@@ -115,23 +121,26 @@ export default function App() {
                     <ManuscriptView
                         project={project}
                         focusId={focusId}
+                        focusMatch={focusMatch}
+                        revision={revision}
                         chromeVisible={sidebarOpen}
                         focusMode={focusMode}
                         focus={resolveFocusSettings(project.meta.focus)}
                         onToggleFocus={() => setFocusMode((f) => !f)}
                     />
                 ) : section === "outline" ? (
-                    <OutlineView project={project} focusId={focusId} />
+                    <OutlineView key={revision} project={project} focusId={focusId} />
                 ) : section === "characters" ? (
-                    <CharactersView project={project} focusId={focusId} onNavigate={navigate} />
+                    <CharactersView key={revision} project={project} focusId={focusId} onNavigate={navigate} />
                 ) : section === "worldbuilding" ? (
                     <WorldBuildingView
+                        key={revision}
                         project={project}
                         focusId={focusId}
                         onNavigate={navigate}
                     />
                 ) : section === "noteboard" ? (
-                    <NoteBoardView project={project} focusId={focusId} />
+                    <NoteBoardView key={revision} project={project} focusId={focusId} />
                 ) : (
                     <div className="view">
                         {section === "trash" && <TrashView project={project} />}
@@ -147,6 +156,7 @@ export default function App() {
                 <LoreOverlay
                     project={project}
                     lore={lore}
+                    revision={revision}
                     onClose={() => setLore(null)}
                     onOpenPage={() => navigate(lore.section, lore.focusId)}
                 />
@@ -155,11 +165,12 @@ export default function App() {
                 <SearchOverlay
                     project={project}
                     onClose={() => setSearchOpen(false)}
-                    onJump={(to, focus) => {
+                    onReplaced={() => setRevision((r) => r + 1)}
+                    onJump={(to, focus, match) => {
                         const target = { section: to, focusId: focus };
                         // Mid-chapter, look lore up without leaving the page.
                         if (section === "manuscript" && isLore(target)) setLore(target);
-                        else navigate(to, focus);
+                        else navigate(to, focus, match);
                         setSearchOpen(false);
                     }}
                 />

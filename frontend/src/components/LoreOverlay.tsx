@@ -34,6 +34,8 @@ type Sheet =
 interface Props {
     project: main.Project;
     lore: LoreRef;
+    // Goes up when search and replace rewrites files, so the sheet is read again.
+    revision: number;
     onClose: () => void;
     // Leave the manuscript for the full page, where it can be edited.
     onOpenPage: () => void;
@@ -41,7 +43,7 @@ interface Props {
 
 // A character or codex entry to read without leaving the chapter. The editor
 // stays mounted underneath, so closing this lands back on the same cursor.
-export default function LoreOverlay({ project, lore, onClose, onOpenPage }: Props) {
+export default function LoreOverlay({ project, lore, revision, onClose, onOpenPage }: Props) {
     const [sheet, setSheet] = useState<Sheet | null>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     useOverlayFocus(panelRef);
@@ -68,7 +70,7 @@ export default function LoreOverlay({ project, lore, onClose, onOpenPage }: Prop
         return () => {
             live = false;
         };
-    }, [project.path, isCharacter, filename]);
+    }, [project.path, isCharacter, filename, revision]);
 
     return (
         <div

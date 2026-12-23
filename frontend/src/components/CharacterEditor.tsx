@@ -11,6 +11,7 @@ import {
     serializeCharacter,
 } from "../characters";
 import { newId } from "../docnames";
+import { useFlush } from "../flush";
 import { LinkTarget } from "../links";
 import { blurOnEnter } from "../ui";
 import { DocEditorHandle } from "./DocEditor";
@@ -113,6 +114,8 @@ export default function CharacterEditor({
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

@@ -7,6 +7,7 @@ import {
     serializeCodexEntry,
     SUGGESTED_CATEGORIES,
 } from "../codex";
+import { useFlush } from "../flush";
 import { blurOnEnter } from "../ui";
 import { DocEditorHandle } from "./DocEditor";
 import { LinkTarget } from "../links";
@@ -103,6 +104,8 @@ export default function CodexEditor({
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

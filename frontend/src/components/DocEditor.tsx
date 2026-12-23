@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { main } from "../../wailsjs/go/models";
+import { useFlush } from "../flush";
 import { effectiveFocus, resolveFocusSettings } from "../focus";
 import { blurOnEnter } from "../ui";
 
@@ -8,6 +9,13 @@ import { blurOnEnter } from "../ui";
 // rename on disk (which would silently resurrect it).
 export interface DocEditorHandle {
     discard: () => void;
+}
+
+// A run of text in a document's title or body, for search to select on arrival.
+export interface TextMatch {
+    field: "title" | "text";
+    start: number;
+    end: number;
 }
 
 // Where the writer was in a document: their selection and scroll position.
@@ -34,6 +42,10 @@ interface Props {
     // How the document is stored: "md" (title as a "# " heading) or "txt"
     // (title on the first line). Defaults to markdown.
     format?: string;
+    // Text to select and scroll to once the document is loaded. The parent
+    // drops it when told it's been shown, so it only ever lands once.
+    match?: TextMatch | null;
+    onMatchShown?: () => void;
     // Put the caret back here once the document loads.
     initialPlace?: DocPlace;
     // Reports where the writer was as the editor closes.
@@ -80,6 +92,9 @@ export function countWords(text: string): number {
 // heading; in plain text it's simply the first non-empty line. Everything
 // after that line is the body.
 export function parseDoc(content: string, format: string = "md"): { title: string; body: string } {
+    // Textareas only hold "\n", so settle on it here: a position in the parsed
+    // body is then the same position in the editor.
+    content = content.replace(/\r\n?/g, "\n");
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {
         const trimmed = lines[i].trim();
@@ -108,7 +123,7 @@ export function serializeDoc(title: string, body: string, format: string = "md")
 
 // A markdown document editor with a separate title field and debounced,
 // flush-on-unmount auto-save. Remount (via key) to switch documents.
-export default function DocEditor({ read, write, onSaved, fallbackTitle, handleRef, focusMode, focus: focusProp, format = "md", initialPlace, onLeave }: Props) {
+export default function DocEditor({ read, write, onSaved, fallbackTitle, handleRef, focusMode, focus: focusProp, format = "md", match, onMatchShown, initialPlace, onLeave }: Props) {
     const focus = resolveFocusSettings(focusProp);
     // Which effects are active right now, folding in the "always" overrides.
     const eff = effectiveFocus(focus, !!focusMode);
@@ -127,6 +142,7 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
     const saveTimer = useRef<number | undefined>(undefined);
     const scrollHideTimer = useRef<number | undefined>(undefined);
     const titleRef = useRef("");
+    const titleInputRef = useRef<HTMLInputElement>(null);
     const bodyRef = useRef("");
     const dirtyRef = useRef(false);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -221,6 +237,8 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;
@@ -362,6 +380,27 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
         syncBackdropScroll();
     }, [caret, body, eff.typewriter, loaded, resizeTick]);
 
+    // Select the text a search result pointed at and bring it to the middle of
+    // the page. A textarea can't say where its text sits, but the backdrop
+    // mirrors it line for line, so measure there.
+    useEffect(() => {
+        if (!loaded || !match) return;
+        const ta = textareaRef.current;
+        const bd = backdropRef.current;
+        if (match.field === "title") {
+            titleInputRef.current?.focus();
+            titleInputRef.current?.setSelectionRange(match.start, match.end);
+        } else if (ta && bd) {
+            ta.focus({ preventScroll: true });
+            ta.setSelectionRange(match.start, match.end);
+            setCaret(match.start);
+            const top = textTop(bd, match.start);
+            if (top !== null) ta.scrollTop = top - ta.clientHeight / 2;
+            syncBackdropScroll();
+        }
+        onMatchShown?.();
+    }, [loaded, match]);
+
     if (error && !loaded) {
         return (
             <div className="view">
@@ -380,6 +419,7 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
     return (
         <>
             <input
+                ref={titleInputRef}
                 className={`editor-title ${titleDimmed ? "dim" : ""}`}
                 value={title}
                 onChange={(e) => {
@@ -435,6 +475,22 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
             </div>}
         </>
     );
+}
+
+// How far down an element's scrollable content the character at `offset` sits.
+function textTop(el: HTMLElement, offset: number): number | null {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const length = node.nodeValue?.length ?? 0;
+        if (offset < length) {
+            const range = document.createRange();
+            range.setStart(node, offset);
+            range.setEnd(node, offset + 1);
+            return range.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+        }
+        offset -= length;
+    }
+    return null;
 }
 
 // Render the visible text behind the transparent textarea. When `dim` is set,
