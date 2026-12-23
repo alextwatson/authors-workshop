@@ -17,6 +17,7 @@ import {
 import { main } from "../../../wailsjs/go/models";
 import DocEditor, { serializeDoc } from "../DocEditor";
 import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
+import { useFlush } from "../../flush";
 import { blurOnEnter } from "../../ui";
 import {
     DocKind,
@@ -237,20 +238,25 @@ export default function OutlineView({ project, focusId }: Props) {
         };
     }, [project.path, format]);
 
+    async function saveNow() {
+        window.clearTimeout(saveTimer.current);
+        try {
+            await WriteOutline(project.path, serializeOutlines(outlinesRef.current));
+            dirtyRef.current = false;
+            setSaveState("saved");
+        } catch (err) {
+            setSaveState("error");
+            setError(String(err));
+        }
+    }
+
+    useFlush(dirtyRef, saveNow);
+
     function scheduleSave() {
         dirtyRef.current = true;
         setSaveState("unsaved");
         window.clearTimeout(saveTimer.current);
-        saveTimer.current = window.setTimeout(async () => {
-            try {
-                await WriteOutline(project.path, serializeOutlines(outlinesRef.current));
-                dirtyRef.current = false;
-                setSaveState("saved");
-            } catch (err) {
-                setSaveState("error");
-                setError(String(err));
-            }
-        }, AUTOSAVE_DELAY_MS);
+        saveTimer.current = window.setTimeout(saveNow, AUTOSAVE_DELAY_MS);
     }
 
     function mutate(update: (ns: OutlineNode[]) => OutlineNode[]) {

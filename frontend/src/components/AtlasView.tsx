@@ -19,6 +19,7 @@ import {
     serializeAtlas,
 } from "../atlas";
 import { newId } from "../docnames";
+import { useFlush } from "../flush";
 import { itemTitle, trashItem } from "../trashitems";
 import { blurOnEnter } from "../ui";
 
@@ -163,6 +164,8 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

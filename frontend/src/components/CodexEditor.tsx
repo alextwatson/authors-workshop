@@ -7,6 +7,7 @@ import {
     serializeCodexEntry,
     SUGGESTED_CATEGORIES,
 } from "../codex";
+import { useFlush } from "../flush";
 import { blurOnEnter } from "../ui";
 import CodexBody from "./CodexBody";
 
@@ -75,6 +76,8 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

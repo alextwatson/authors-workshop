@@ -12,6 +12,7 @@ import {
     serializeCharacter,
 } from "../characters";
 import { newId } from "../docnames";
+import { useFlush } from "../flush";
 import { blurOnEnter } from "../ui";
 
 type Mode = "view" | "edit";
@@ -97,6 +98,8 @@ export default function CharacterEditor({
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

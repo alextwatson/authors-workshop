@@ -136,6 +136,10 @@ Deletes don't unlink — they move the file into a per-session temp dir and reco
 - `src/*.ts` (non-component) — pure-ish domain helpers: filename allocation (`docnames`), outline/character/codex/atlas data shapes, focus-mode resolution (`focus`).
 - Plain React 18 + Vite, no router or state library; navigation is the `section` enum in `App.tsx`. Recent-projects list and similar UI prefs live in browser `localStorage`, not on disk.
 
+### Search and replace (`search.ts`, `SearchOverlay.tsx`)
+
+Opening the panel reads the whole project into an in-memory index. Each `SearchField` can write itself back into its parsed file, so whatever search finds, replace can rename: a new searchable field needs nothing extra. Search ignores case; replace only touches whole words with the same capitals, and writes only after the preview is confirmed. Both call `flushSaves()` first, so **any new auto-saving editor must register with `useFlush`** (`flush.ts`), or its pending save could overwrite a replace. After a replace, `revision` in `App.tsx` goes up and the open view rereads its files.
+
 ### Focus mode
 
 A per-project writing mode (dim non-active sentences, typewriter scrolling, hide chrome). Settings persist in `project.json` as `FocusSettings`. Note the custom `FocusSettings.UnmarshalJSON` in `project.go`: it starts from defaults so a config written by an older build (missing newer keys) keeps each absent flag at its *default*, not Go's zero value. A nil `Focus` on load is backfilled with `defaultFocusSettings()`.

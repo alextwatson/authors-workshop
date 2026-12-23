@@ -17,6 +17,7 @@ import {
     StickyNote,
 } from "../../noteboard";
 import { newId } from "../../docnames";
+import { useFlush } from "../../flush";
 import { itemTitle, trashItem } from "../../trashitems";
 
 interface Props {
@@ -154,6 +155,8 @@ export default function NoteBoardView({ project, focusId }: Props) {
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;

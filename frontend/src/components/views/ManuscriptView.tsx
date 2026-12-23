@@ -14,7 +14,7 @@ import {
     WriteScene,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
-import DocEditor, { DocEditorHandle, serializeDoc } from "../DocEditor";
+import DocEditor, { DocEditorHandle, serializeDoc, TextMatch } from "../DocEditor";
 import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
 import { itemTitle, trashItem } from "../../trashitems";
 import { blurOnEnter } from "../../ui";
@@ -24,6 +24,11 @@ interface Props {
     // A document to open on arrival, as "chapter:<file>" or "scene:<file>".
     // Set by search results.
     focusId?: string | null;
+    // The text to select in that document. A new object on every jump.
+    focusMatch?: TextMatch | null;
+    // Goes up when files changed underneath the view (search and replace), so
+    // the lists and the open document are read again.
+    revision: number;
     // The chapter list is nested inside the sidebar menu: its reopen button
     // only shows once the menu itself is open.
     chromeVisible: boolean;
@@ -45,6 +50,8 @@ const sessionStarts = new Map<string, number>();
 export default function ManuscriptView({
     project,
     focusId,
+    focusMatch,
+    revision,
     chromeVisible,
     focusMode,
     focus,
@@ -54,6 +61,8 @@ export default function ManuscriptView({
     const [scenes, setScenes] = useState<main.ChapterInfo[]>([]);
     const [parts, setParts] = useState<main.ManuscriptPart[]>([]);
     const [active, setActive] = useState<DocRef | null>(null);
+    // Where to land in the active document; cleared once the editor gets there.
+    const [match, setMatch] = useState<TextMatch | null>(null);
     const [listOpen, setListOpen] = useState(true);
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState("");
@@ -90,7 +99,7 @@ export default function ManuscriptView({
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
-    }, [project.path, format]);
+    }, [project.path, format, revision]);
 
     // Open the document a search result pointed at.
     useEffect(() => {
@@ -100,8 +109,9 @@ export default function ManuscriptView({
         const filename = focusId.slice(sep + 1);
         if (!filename || (kind !== "chapter" && kind !== "scene")) return;
         setActive({ kind, filename });
+        setMatch(focusMatch ?? null);
         setListOpen(true);
-    }, [focusId]);
+    }, [focusId, focusMatch]);
 
     // Everything under manuscript/ counts toward the goals: writing in a loose
     // scene should register, and promoting one to a chapter shouldn't make the
@@ -437,7 +447,7 @@ export default function ManuscriptView({
                 )}
                 {active ? (
                     <DocEditor
-                        key={`${active.kind}:${active.filename}`}
+                        key={`${active.kind}:${active.filename}:${revision}`}
                         format={format}
                         focusMode={focusMode}
                         focus={focus}
@@ -454,6 +464,8 @@ export default function ManuscriptView({
                         onSaved={(info) => updateListEntry(active, info)}
                         fallbackTitle={defaultDocTitle(active.kind, active.filename)}
                         handleRef={editorRef}
+                        match={match}
+                        onMatchShown={() => setMatch(null)}
                     />
                 ) : (
                     <div className="view">
