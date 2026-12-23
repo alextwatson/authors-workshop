@@ -13,6 +13,7 @@ import {
 } from "../characters";
 import { newId } from "../docnames";
 import { blurOnEnter } from "../ui";
+import { DocEditorHandle } from "./DocEditor";
 
 type Mode = "view" | "edit";
 
@@ -22,6 +23,9 @@ export interface OutlineMoment {
 }
 
 interface Props {
+    // Lets the parent drop unsaved edits before trashing the file; otherwise the
+    // flush on unmount would recreate it.
+    handleRef?: React.MutableRefObject<DocEditorHandle | null>;
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { name: string }) => void;
@@ -50,6 +54,7 @@ export default function CharacterEditor({
     outlineMoments,
     onJumpToOutline,
     onTrashRow,
+    handleRef,
 }: Props) {
     const [loaded, setLoaded] = useState(false);
     const [character, setCharacter] = useState<Character>(emptyCharacter);
@@ -76,6 +81,14 @@ export default function CharacterEditor({
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
+        if (handleRef) {
+            handleRef.current = {
+                discard: () => {
+                    dirtyRef.current = false;
+                    window.clearTimeout(saveTimer.current);
+                },
+            };
+        }
         return () => {
             window.clearTimeout(saveTimer.current);
             if (dirtyRef.current) {
