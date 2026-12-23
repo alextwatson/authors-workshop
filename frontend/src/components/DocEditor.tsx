@@ -18,6 +18,13 @@ export interface TextMatch {
     end: number;
 }
 
+// Where the writer was in a document: their selection and scroll position.
+export interface DocPlace {
+    start: number;
+    end: number;
+    scrollTop: number;
+}
+
 interface Props {
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
@@ -39,6 +46,10 @@ interface Props {
     // drops it when told it's been shown, so it only ever lands once.
     match?: TextMatch | null;
     onMatchShown?: () => void;
+    // Put the caret back here once the document loads.
+    initialPlace?: DocPlace;
+    // Reports where the writer was as the editor closes.
+    onLeave?: (place: DocPlace) => void;
 }
 
 type Segment = { start: number; end: number };
@@ -112,7 +123,7 @@ export function serializeDoc(title: string, body: string, format: string = "md")
 
 // A markdown document editor with a separate title field and debounced,
 // flush-on-unmount auto-save. Remount (via key) to switch documents.
-export default function DocEditor({ read, write, onSaved, fallbackTitle, handleRef, focusMode, focus: focusProp, format = "md", match, onMatchShown }: Props) {
+export default function DocEditor({ read, write, onSaved, fallbackTitle, handleRef, focusMode, focus: focusProp, format = "md", match, onMatchShown, initialPlace, onLeave }: Props) {
     const focus = resolveFocusSettings(focusProp);
     // Which effects are active right now, folding in the "always" overrides.
     const eff = effectiveFocus(focus, !!focusMode);
@@ -149,6 +160,7 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
                 bodyRef.current = parsed.body;
                 setTitle(parsed.title);
                 setBody(parsed.body);
+                if (initialPlace) setCaret(initialPlace.start);
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
@@ -166,6 +178,27 @@ export default function DocEditor({ read, write, onSaved, fallbackTitle, handleR
             }
         };
     }, []);
+
+    // A layout effect, because the textarea is already gone by the time an
+    // ordinary effect cleans up.
+    useLayoutEffect(
+        () => () => {
+            const ta = textareaRef.current;
+            if (!ta) return;
+            onLeave?.({ start: ta.selectionStart, end: ta.selectionEnd, scrollTop: ta.scrollTop });
+        },
+        []
+    );
+
+    // Return to the writer's place. Runs before typewriter centering below,
+    // which has the last word on scrolling when it's on.
+    useLayoutEffect(() => {
+        const ta = textareaRef.current;
+        if (!loaded || !initialPlace || !ta) return;
+        ta.setSelectionRange(initialPlace.start, initialPlace.end);
+        ta.focus({ preventScroll: true });
+        ta.scrollTop = initialPlace.scrollTop;
+    }, [loaded]);
 
     // Hand the parent a way to drop pending edits before it deletes or renames
     // the file, so the flush above can't recreate it.

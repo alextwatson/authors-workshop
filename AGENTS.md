@@ -134,6 +134,7 @@ Deletes don't unlink — they move the file into a per-session temp dir and reco
 - `App.tsx` — top-level state: which `project` is open, which `section` is active, sidebar/focus-mode toggles. Renders `StartupScreen` until a project loads, then a sidebar + the active section view.
 - `components/views/*` — one component per sidebar section (Manuscript, Outline, Characters, WorldBuilding, ProjectSettings, Trash).
 - `components/*` — shared editors (`DocEditor`, `CharacterEditor`, `CodexEditor`, `AtlasView`).
+- `LoreOverlay` — search results for a character or codex entry open here, read-only, when the manuscript is showing; `ManuscriptView` stays mounted underneath so the cursor doesn't move. From any other section they open their full page. Overlays use `useOverlayFocus` (`ui.ts`) to hand focus back on close.
 - `src/*.ts` (non-component) — pure-ish domain helpers: ids and default titles (`docnames`), outline/character/codex/atlas data shapes, focus-mode resolution (`focus`).
 - Plain React 18 + Vite, no router or state library; navigation is the `section` enum in `App.tsx`. Recent-projects list and similar UI prefs live in browser `localStorage`, not on disk.
 

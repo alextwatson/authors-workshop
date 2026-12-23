@@ -22,7 +22,7 @@ const lineEnd = (v: string, pos: number) => {
 
 // A plain-text body editor: one textarea so selection spans freely, with bullet
 // list behavior (Enter continues, Tab nests + cycles the marker, Backspace
-// outdents) and markdown-style **bold**. The read view (CodexEditor) renders the
+// outdents) and markdown-style **bold**. The read view (CodexSheet) renders the
 // bullets' hanging indent and the bold.
 export default function CodexBody({ value, onChange }: Props) {
     const ref = useRef<HTMLTextAreaElement | null>(null);

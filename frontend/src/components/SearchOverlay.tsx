@@ -11,6 +11,7 @@ import {
     undoReplace,
 } from "../search";
 import { TextMatch } from "./DocEditor";
+import { useOverlayFocus } from "../ui";
 import { Section } from "./Sidebar";
 
 interface Props {
@@ -21,7 +22,7 @@ interface Props {
     onReplaced: () => void;
 }
 
-const SECTION_LABEL: Record<Section, string> = {
+export const SECTION_LABEL: Record<Section, string> = {
     manuscript: "Manuscript",
     outline: "Outline",
     characters: "Characters",
@@ -54,6 +55,8 @@ export default function SearchOverlay({ project, onClose, onJump, onReplaced }: 
     // The replace just made, kept so it can be undone while the panel is open.
     const [done, setDone] = useState<{ message: string; changes: FileChange[] } | null>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    useOverlayFocus(inputRef);
 
     useEffect(() => {
         let live = true;
@@ -83,6 +86,12 @@ export default function SearchOverlay({ project, onClose, onJump, onReplaced }: 
         setDone(null);
         setError("");
     }, [query]);
+
+    // Everything is disabled while files are written, which drops the keyboard.
+    // Take it back, or Esc would stop closing the panel.
+    useEffect(() => {
+        if (!busy && document.activeElement === document.body) inputRef.current?.focus();
+    }, [busy]);
 
     // Keep the keyboard-selected row in view as it moves past the panel edge.
     useEffect(() => {
@@ -116,14 +125,21 @@ export default function SearchOverlay({ project, onClose, onJump, onReplaced }: 
     async function rewrite(write: () => Promise<typeof done>) {
         setBusy(true);
         setError("");
+        let result: typeof done = null;
+        let failure = "";
         try {
-            setDone(await write());
-            setSkipped(new Set());
+            result = await write();
         } catch (err) {
-            setError(err instanceof Error ? err.message : String(err));
+            failure = err instanceof Error ? err.message : String(err);
         }
         onReplaced();
-        setDocs(await buildSearchIndex(project).catch(() => []));
+        const index = await buildSearchIndex(project).catch(() => []);
+        setDocs(index);
+        if (!failure) {
+            setDone(result);
+            setSkipped(new Set());
+        }
+        setError(failure);
         setBusy(false);
     }
 
@@ -158,7 +174,14 @@ export default function SearchOverlay({ project, onClose, onJump, onReplaced }: 
     }
 
     return (
-        <div className="search-backdrop" onMouseDown={close}>
+        <div
+            className="search-backdrop"
+            onMouseDown={(e) => {
+                // Keep the click from taking focus off the page we return to.
+                e.preventDefault();
+                close();
+            }}
+        >
             <div
                 className="search-panel"
                 onMouseDown={(e) => e.stopPropagation()}
@@ -166,11 +189,11 @@ export default function SearchOverlay({ project, onClose, onJump, onReplaced }: 
             >
                 <div className="search-row">
                     <input
+                        ref={inputRef}
                         className="search-input"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search this project…"
-                        autoFocus
                         spellCheck={false}
                         disabled={busy}
                     />
