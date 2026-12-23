@@ -9,6 +9,7 @@ import WorldBuildingView from "./components/views/WorldBuildingView";
 import NoteBoardView from "./components/views/NoteBoardView";
 import ProjectSettingsView from "./components/views/ProjectSettingsView";
 import SearchOverlay from "./components/SearchOverlay";
+import LoreOverlay, { isLore, LoreRef } from "./components/LoreOverlay";
 import TrashView from "./components/views/TrashView";
 import ReaderView from "./components/views/ReaderView";
 import { resolveFocusSettings } from "./focus";
@@ -25,10 +26,13 @@ export default function App() {
     // applies in the manuscript editor; Esc leaves it.
     const [focusMode, setFocusMode] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    // The character or codex entry being read over the manuscript, if any.
+    const [lore, setLore] = useState<LoreRef | null>(null);
 
     function navigate(to: Section, focus: string | null = null) {
         setSection(to);
         setFocusId(focus);
+        setLore(null);
     }
 
     // Cmd/Ctrl-F opens project-wide search from anywhere, focus mode included.
@@ -48,8 +52,10 @@ export default function App() {
     useEffect(() => {
         if (!focusMode) return;
         const onKey = (e: KeyboardEvent) => {
-            // Esc belongs to the search panel while it's up; it closes itself.
-            if (e.key === "Escape" && !searchOpen) {
+            // Esc belongs to the search or lore panel while one is up; it closes
+            // itself. That can finish before this runs, so also skip an Esc a
+            // panel has already used.
+            if (e.key === "Escape" && !searchOpen && !lore && !e.defaultPrevented) {
                 // Consume it so the keypress doesn't also fall through to the
                 // native macOS layer and exit fullscreen along with focus mode.
                 e.preventDefault();
@@ -58,7 +64,7 @@ export default function App() {
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [focusMode, searchOpen]);
+    }, [focusMode, searchOpen, lore]);
 
     // Leaving the manuscript section drops focus mode so other views keep chrome.
     useEffect(() => {
@@ -137,12 +143,23 @@ export default function App() {
                     </div>
                 )}
             </main>
+            {lore && (
+                <LoreOverlay
+                    project={project}
+                    lore={lore}
+                    onClose={() => setLore(null)}
+                    onOpenPage={() => navigate(lore.section, lore.focusId)}
+                />
+            )}
             {searchOpen && (
                 <SearchOverlay
                     project={project}
                     onClose={() => setSearchOpen(false)}
                     onJump={(to, focus) => {
-                        navigate(to, focus);
+                        const target = { section: to, focusId: focus };
+                        // Mid-chapter, look lore up without leaving the page.
+                        if (section === "manuscript" && isLore(target)) setLore(target);
+                        else navigate(to, focus);
                         setSearchOpen(false);
                     }}
                 />

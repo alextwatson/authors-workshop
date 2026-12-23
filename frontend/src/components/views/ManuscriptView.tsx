@@ -15,7 +15,7 @@ import {
     WriteScene,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
-import DocEditor, { DocEditorHandle, serializeDoc } from "../DocEditor";
+import DocEditor, { DocEditorHandle, DocPlace, serializeDoc } from "../DocEditor";
 import { defaultDocTitle, newDocTitle, newId } from "../../docnames";
 import { itemTitle, trashItem } from "../../trashitems";
 import { blurOnEnter } from "../../ui";
@@ -42,6 +42,11 @@ type DocRef = { kind: "chapter" | "scene"; filename: string };
 // this view) doesn't restart the session meter; quitting the app does.
 // Deliberately never written to disk — the project folder stays untouched.
 const sessionStarts = new Map<string, number>();
+
+// The document each project was last writing in, and the place in it, so coming
+// back from another section picks up where the writer left off. Kept for the
+// session only, like sessionStarts.
+const lastPlaces = new Map<string, { doc: DocRef; place: DocPlace }>();
 
 export default function ManuscriptView({
     project,
@@ -82,11 +87,19 @@ export default function ManuscriptView({
                 if (live.length !== partList.length) {
                     SetParts(project.path, live).catch(() => {});
                 }
-                if (chapterList.length > 0) {
-                    // Functional update: a search may already have picked a
-                    // document while this load was in flight.
-                    setActive((cur) => cur ?? { kind: "chapter", filename: chapterList[0].filename });
-                }
+                // Pick up in the last document if it's still there, or else
+                // start at the first chapter.
+                const last = lastPlaces.get(project.path)?.doc;
+                const lastList = last?.kind === "scene" ? sceneList : chapterList;
+                const first: DocRef | null =
+                    last && lastList.some((c) => c.filename === last.filename)
+                        ? last
+                        : chapterList.length > 0
+                          ? { kind: "chapter", filename: chapterList[0].filename }
+                          : null;
+                // Functional update: a search may already have picked a
+                // document while this load was in flight.
+                setActive((cur) => cur ?? first);
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
@@ -365,6 +378,14 @@ export default function ManuscriptView({
         />
     );
 
+    // Only the document last left has a remembered place; opening any other
+    // starts at the top as usual.
+    const last = lastPlaces.get(project.path);
+    const activePlace =
+        last && active?.kind === last.doc.kind && active.filename === last.doc.filename
+            ? last.place
+            : undefined;
+
     const sessionGoal = project.meta.dailyWordGoal || 0;
     const totalGoal = project.meta.wordCountGoal || 0;
 
@@ -454,6 +475,8 @@ export default function ManuscriptView({
                         onSaved={(info) => updateListEntry(active, info)}
                         fallbackTitle={defaultDocTitle(active.kind, active.filename)}
                         handleRef={editorRef}
+                        initialPlace={activePlace}
+                        onLeave={(place) => lastPlaces.set(project.path, { doc: active, place })}
                     />
                 ) : (
                     <div className="view">

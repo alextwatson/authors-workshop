@@ -15,7 +15,8 @@ import { parseOutlines } from "../../outline";
 import { itemTitle, trashItem } from "../../trashitems";
 import { Section } from "../Sidebar";
 import { DocEditorHandle } from "../DocEditor";
-import CharacterEditor, { OutlineMoment } from "../CharacterEditor";
+import CharacterEditor from "../CharacterEditor";
+import { OutlineMoment } from "../CharacterSheet";
 
 interface Props {
     project: main.Project;
