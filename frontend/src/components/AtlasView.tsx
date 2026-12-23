@@ -19,6 +19,7 @@ import {
     serializeAtlas,
 } from "../atlas";
 import { newId } from "../docnames";
+import { useFlush } from "../flush";
 import { itemTitle, trashItem } from "../trashitems";
 import { blurOnEnter } from "../ui";
 
@@ -163,6 +164,8 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;
@@ -409,6 +412,10 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
     const pinRowName = (p: AtlasMap["pins"][number]) => p.label.trim() || `(unlabeled ${p.type})`;
     const regionRowName = (r: AtlasMap["regions"][number]) => r.label.trim() || "(unlabeled territory)";
 
+    // A link whose entry is in the trash (or gone) stays put but can't be opened:
+    // opening it would start a blank entry under the deleted one's name.
+    const hasEntry = (filename: string) => entries.some((en) => en.filename === filename);
+
     const entryOptions = (current: string) => (
         <>
             <option value="">(link an entry)</option>
@@ -417,7 +424,7 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
                     {en.title.trim() || en.filename.replace(/\.json$/, "")}
                 </option>
             ))}
-            {current && !entries.some((en) => en.filename === current) && (
+            {current && !hasEntry(current) && (
                 <option value={current}>(missing entry)</option>
             )}
         </>
@@ -797,7 +804,7 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
                             {entryOptions(selPin.entryId)}
                         </select>
                         <div className="atlas-edit-actions">
-                            {selPin.entryId && (
+                            {hasEntry(selPin.entryId) && (
                                 <button onClick={() => onOpenEntry(selPin.entryId)}>
                                     Open entry →
                                 </button>
@@ -842,7 +849,7 @@ export default function AtlasView({ project, entries, onOpenEntry }: Props) {
                             {entryOptions(selRegion.entryId)}
                         </select>
                         <div className="atlas-edit-actions">
-                            {selRegion.entryId && (
+                            {hasEntry(selRegion.entryId) && (
                                 <button onClick={() => onOpenEntry(selRegion.entryId)}>
                                     Open entry →
                                 </button>

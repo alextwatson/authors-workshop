@@ -8,20 +8,24 @@ import {
     emptyCharacter,
     isEmptyCharacter,
     parseCharacter,
-    scaleFraction,
     serializeCharacter,
 } from "../characters";
 import { newId } from "../docnames";
+import { useFlush } from "../flush";
+import { LinkTarget } from "../links";
 import { blurOnEnter } from "../ui";
+import { DocEditorHandle } from "./DocEditor";
+import CharacterSheet, { OutlineMoment } from "./CharacterSheet";
+import Connections from "./Connections";
 
 type Mode = "view" | "edit";
 
-export interface OutlineMoment {
-    id: string;
-    label: string;
-}
-
 interface Props {
+    // Lets the parent drop unsaved edits before trashing the file; otherwise the
+    // flush on unmount would recreate it.
+    handleRef?: React.MutableRefObject<DocEditorHandle | null>;
+    projectPath: string;
+    filename: string;
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { name: string }) => void;
@@ -29,6 +33,7 @@ interface Props {
     // Outline objects this character's arc points can connect to.
     outlineMoments: OutlineMoment[];
     onJumpToOutline: (outlineId: string) => void;
+    onOpenLink: (target: LinkTarget) => void;
     // Called when a row is removed, so it can be filed in the Trash. The editor
     // is deliberately given read/write rather than a project path, so the owner
     // does the trashing.
@@ -43,13 +48,17 @@ const AUTOSAVE_DELAY_MS = 800;
 // debounced, flush-on-unmount autosave mechanics. Remount (via key) to switch
 // characters.
 export default function CharacterEditor({
+    projectPath,
+    filename,
     read,
     write,
     onSaved,
     fallbackName,
     outlineMoments,
     onJumpToOutline,
+    onOpenLink,
     onTrashRow,
+    handleRef,
 }: Props) {
     const [loaded, setLoaded] = useState(false);
     const [character, setCharacter] = useState<Character>(emptyCharacter);
@@ -76,6 +85,14 @@ export default function CharacterEditor({
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
+        if (handleRef) {
+            handleRef.current = {
+                discard: () => {
+                    dirtyRef.current = false;
+                    window.clearTimeout(saveTimer.current);
+                },
+            };
+        }
         return () => {
             window.clearTimeout(saveTimer.current);
             if (dirtyRef.current) {
@@ -97,6 +114,8 @@ export default function CharacterEditor({
             setError(String(err));
         }
     }
+
+    useFlush(dirtyRef, saveNow);
 
     function scheduleSave() {
         dirtyRef.current = true;
@@ -183,6 +202,17 @@ export default function CharacterEditor({
         );
     }
     if (!loaded) return <div className="editor-pane" />;
+
+    const connections = (
+        <Connections
+            projectPath={projectPath}
+            self={{ kind: "character", filename }}
+            links={character.links}
+            editing={mode === "edit"}
+            onChange={(links) => update({ links })}
+            onOpen={onOpenLink}
+        />
+    );
 
     return (
         <div className="character-sheet">
@@ -432,6 +462,8 @@ export default function CharacterEditor({
                         </button>
                     </div>
 
+                    {connections}
+
                     <div className="editor-status">
                         <span className="save-status-spacer" />
                         <span className={`save-status ${saveState}`}>
@@ -442,91 +474,15 @@ export default function CharacterEditor({
                     </div>
                 </>
             ) : (
-                <div className="sheet-view">
-                    <h1 className="view-name">{character.name.trim() || fallbackName}</h1>
-                    {character.pronunciation.trim() && (
-                        <div className="view-pronunciation">{character.pronunciation}</div>
-                    )}
-                    {character.role.trim() && <div className="view-role">{character.role}</div>}
-                    {character.bio.trim() && <p className="view-bio">{character.bio}</p>}
-
-                    {character.attrs.length > 0 && (
-                        <div className="view-section">
-                            <div className="attrs-heading">Attributes</div>
-                            <div className="view-attrs">
-                                {character.attrs.map((attr) => {
-                                    const frac = scaleFraction(attr);
-                                    return (
-                                        <div className="view-attr" key={attr.id}>
-                                            <div className="view-attr-label">
-                                                {attr.label.trim() || "Untitled"}
-                                            </div>
-                                            {attr.type === "scale" ? (
-                                                <div className="view-scale">
-                                                    <span className="view-scale-track">
-                                                        <span
-                                                            className="view-scale-fill"
-                                                            style={{ width: `${(frac ?? 0) * 100}%` }}
-                                                        />
-                                                    </span>
-                                                    <span className="view-scale-num">
-                                                        {attr.value.trim() || "—"}
-                                                        <span className="view-scale-max">
-                                                            {" "}
-                                                            / {attr.max}
-                                                        </span>
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <div className="view-attr-value">
-                                                    {attr.value.trim() || "—"}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    {character.arc.length > 0 && (
-                        <div className="view-section">
-                            <div className="attrs-heading">Emotional Arc</div>
-                            <ol className="view-arc">
-                                {character.arc.map((point) => {
-                                    const label = outlineMoments.find(
-                                        (m) => m.id === point.outlineId
-                                    )?.label;
-                                    return (
-                                        <li className="view-arc-point" key={point.id}>
-                                            <span className="view-arc-text">
-                                                {point.text.trim() || "—"}
-                                            </span>
-                                            {label && (
-                                                <button
-                                                    className="view-arc-link"
-                                                    title="Go to this moment in the Outline"
-                                                    onClick={() => onJumpToOutline(point.outlineId)}
-                                                >
-                                                    {label} →
-                                                </button>
-                                            )}
-                                        </li>
-                                    );
-                                })}
-                            </ol>
-                        </div>
-                    )}
-
-                    {!character.role.trim() &&
-                        !character.bio.trim() &&
-                        character.attrs.length === 0 &&
-                        character.arc.length === 0 && (
-                            <p className="view-empty">
-                                Nothing filled in yet. Press Edit to build this character.
-                            </p>
-                        )}
-                </div>
+                <CharacterSheet
+                    character={character}
+                    fallbackName={fallbackName}
+                    emptyText="Nothing filled in yet. Press Edit to build this character."
+                    outlineMoments={outlineMoments}
+                    onJumpToOutline={onJumpToOutline}
+                >
+                    {connections}
+                </CharacterSheet>
             )}
         </div>
     );

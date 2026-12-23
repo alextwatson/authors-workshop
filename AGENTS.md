@@ -106,8 +106,9 @@ my-novel/
 ```
 
 Conventions that recur across the backend:
-- **Numbered filenames** (`chapter-NN.md`, `char-NN.json`) are allocated by the frontend (`frontend/src/docnames.ts`), not the backend.
+- **Numbered filenames** (`chapter-NN.md`, `character-NN.json`, `entry-NN.json`) are allocated by `NextFilename` (`docnames.go`). Links between things (map pins, outline cards, Part dividers) are filenames, so a deleted document's name is never reused while a file, the trash, or any saved link still mentions it. It finds links as whole quoted strings, so store a link as exactly the filename (`"entry-07.json"`), in a `.json` file in one of the folders it scans.
 - **Atomic writes**: all saves go through `writeFileAtomic` / `writeJSON` (temp file + rename) so an interrupted auto-save never truncates a file.
+- **Connections** between characters and codex entries (`links.ts`, `Connections.tsx`) are stored on the document they were added to, as `links: [{kind, target, note}]`. `target` is the bare filename in its own string, which `NextFilename` relies on to keep it reserved.
 - **Path-traversal guard**: any filename arriving from the frontend is passed through `safeName` before being joined to a path. World-building files use the stricter `worldFile` allowlist.
 - **Missing files return defaults, not errors**: e.g. `ReadOutline` returns `defaultOutline` if the file doesn't exist yet. Reads should generally treat `os.IsNotExist` as "empty/default".
 - **JSON blobs are opaque to Go**: outline, character, codex, and atlas contents are read/written as raw strings; their schema lives entirely in the frontend (`outline.ts`, `characters.ts`, `codex.ts`, `atlas.ts`). Go only parses enough to extract a display title when trashing.
@@ -135,8 +136,13 @@ Deletes don't unlink — they move the file into a per-session temp dir and reco
 - `App.tsx` — top-level state: which `project` is open, which `section` is active, sidebar/focus-mode toggles. Renders `StartupScreen` until a project loads, then a sidebar + the active section view.
 - `components/views/*` — one component per sidebar section (Manuscript, Outline, Characters, WorldBuilding, ProjectSettings, Trash).
 - `components/*` — shared editors (`DocEditor`, `CharacterEditor`, `CodexEditor`, `AtlasView`).
-- `src/*.ts` (non-component) — pure-ish domain helpers: filename allocation (`docnames`), outline/character/codex/atlas data shapes, focus-mode resolution (`focus`).
+- `LoreOverlay` — search results for a character or codex entry open here, read-only, when the manuscript is showing; `ManuscriptView` stays mounted underneath so the cursor doesn't move. From any other section they open their full page. Overlays use `useOverlayFocus` (`ui.ts`) to hand focus back on close.
+- `src/*.ts` (non-component) — pure-ish domain helpers: ids and default titles (`docnames`), outline/character/codex/atlas data shapes, focus-mode resolution (`focus`).
 - Plain React 18 + Vite, no router or state library; navigation is the `section` enum in `App.tsx`. Recent-projects list and similar UI prefs live in browser `localStorage`, not on disk.
+
+### Search and replace (`search.ts`, `SearchOverlay.tsx`)
+
+Opening the panel reads the whole project into an in-memory index. Each `SearchField` can write itself back into its parsed file, so whatever search finds, replace can rename: a new searchable field needs nothing extra. Search ignores case; replace only touches whole words with the same capitals, and writes only after the preview is confirmed. Both call `flushSaves()` first, so **any new auto-saving editor must register with `useFlush`** (`flush.ts`), or its pending save could overwrite a replace. After a replace, `revision` in `App.tsx` goes up and the open view rereads its files.
 
 ### Focus mode
 

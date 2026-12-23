@@ -5,6 +5,7 @@ import {
     ListChapters,
     ListParts,
     ListScenes,
+    NextFilename,
     PromoteSceneToChapter,
     ReadChapter,
     ReadScene,
@@ -14,8 +15,8 @@ import {
     WriteScene,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
-import DocEditor, { DocEditorHandle, serializeDoc } from "../DocEditor";
-import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
+import DocEditor, { DocEditorHandle, DocPlace, serializeDoc, TextMatch } from "../DocEditor";
+import { defaultDocTitle, newDocTitle, newId } from "../../docnames";
 import { itemTitle, trashItem } from "../../trashitems";
 import { blurOnEnter } from "../../ui";
 
@@ -24,6 +25,11 @@ interface Props {
     // A document to open on arrival, as "chapter:<file>" or "scene:<file>".
     // Set by search results.
     focusId?: string | null;
+    // The text to select in that document. A new object on every jump.
+    focusMatch?: TextMatch | null;
+    // Goes up when files changed underneath the view (search and replace), so
+    // the lists and the open document are read again.
+    revision: number;
     // The chapter list is nested inside the sidebar menu: its reopen button
     // only shows once the menu itself is open.
     chromeVisible: boolean;
@@ -42,9 +48,18 @@ type DocRef = { kind: "chapter" | "scene"; filename: string };
 // Deliberately never written to disk — the project folder stays untouched.
 const sessionStarts = new Map<string, number>();
 
+// The document each project was last writing in, and the place in it, so coming
+// back from another section picks up where the writer left off. Kept for the
+// session only, like sessionStarts.
+// `revision` is the text the place was measured in: after a replace it no longer
+// points at the same words, so only the document is reopened.
+const lastPlaces = new Map<string, { doc: DocRef; place: DocPlace; revision: number }>();
+
 export default function ManuscriptView({
     project,
     focusId,
+    focusMatch,
+    revision,
     chromeVisible,
     focusMode,
     focus,
@@ -54,6 +69,8 @@ export default function ManuscriptView({
     const [scenes, setScenes] = useState<main.ChapterInfo[]>([]);
     const [parts, setParts] = useState<main.ManuscriptPart[]>([]);
     const [active, setActive] = useState<DocRef | null>(null);
+    // Where to land in the active document; cleared once the editor gets there.
+    const [match, setMatch] = useState<TextMatch | null>(null);
     const [listOpen, setListOpen] = useState(true);
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState("");
@@ -66,7 +83,6 @@ export default function ManuscriptView({
     const editorRef = useRef<DocEditorHandle | null>(null);
 
     const format = project.meta.manuscriptFormat || "md";
-    const ext = format === "txt" ? ".txt" : ".md";
 
     useEffect(() => {
         setLoaded(false);
@@ -82,15 +98,23 @@ export default function ManuscriptView({
                 if (live.length !== partList.length) {
                     SetParts(project.path, live).catch(() => {});
                 }
-                if (chapterList.length > 0) {
-                    // Functional update: a search may already have picked a
-                    // document while this load was in flight.
-                    setActive((cur) => cur ?? { kind: "chapter", filename: chapterList[0].filename });
-                }
+                // Pick up in the last document if it's still there, or else
+                // start at the first chapter.
+                const last = lastPlaces.get(project.path)?.doc;
+                const lastList = last?.kind === "scene" ? sceneList : chapterList;
+                const first: DocRef | null =
+                    last && lastList.some((c) => c.filename === last.filename)
+                        ? last
+                        : chapterList.length > 0
+                          ? { kind: "chapter", filename: chapterList[0].filename }
+                          : null;
+                // Functional update: a search may already have picked a
+                // document while this load was in flight.
+                setActive((cur) => cur ?? first);
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
-    }, [project.path, format]);
+    }, [project.path, format, revision]);
 
     // Open the document a search result pointed at.
     useEffect(() => {
@@ -100,8 +124,9 @@ export default function ManuscriptView({
         const filename = focusId.slice(sep + 1);
         if (!filename || (kind !== "chapter" && kind !== "scene")) return;
         setActive({ kind, filename });
+        setMatch(focusMatch ?? null);
         setListOpen(true);
-    }, [focusId]);
+    }, [focusId, focusMatch]);
 
     // Everything under manuscript/ counts toward the goals: writing in a loose
     // scene should register, and promoting one to a chapter shouldn't make the
@@ -176,9 +201,9 @@ export default function ManuscriptView({
     }
 
     async function newChapter() {
-        const { filename, number } = nextNumberedFilename(chapters, "chapter", ext);
         try {
-            await WriteChapter(project.path, filename, serializeDoc(`Chapter ${number}`, "", format));
+            const filename = await NextFilename(project.path, "chapter");
+            await WriteChapter(project.path, filename, serializeDoc(newDocTitle("chapter", chapters), "", format));
             setChapters(await ListChapters(project.path));
             setActive({ kind: "chapter", filename });
         } catch (err) {
@@ -187,9 +212,9 @@ export default function ManuscriptView({
     }
 
     async function newScene() {
-        const { filename, number } = nextNumberedFilename(scenes, "scene", ext);
         try {
-            await WriteScene(project.path, filename, serializeDoc(`Scene ${number}`, "", format));
+            const filename = await NextFilename(project.path, "scene");
+            await WriteScene(project.path, filename, serializeDoc(newDocTitle("scene", scenes), "", format));
             setScenes(await ListScenes(project.path));
             setActive({ kind: "scene", filename });
         } catch (err) {
@@ -365,6 +390,16 @@ export default function ManuscriptView({
         />
     );
 
+    // Only the document last left has a remembered place; opening any other
+    // starts at the top as usual.
+    const last = lastPlaces.get(project.path);
+    const activePlace =
+        last?.revision === revision &&
+        active?.kind === last.doc.kind &&
+        active.filename === last.doc.filename
+            ? last.place
+            : undefined;
+
     const sessionGoal = project.meta.dailyWordGoal || 0;
     const totalGoal = project.meta.wordCountGoal || 0;
 
@@ -437,7 +472,7 @@ export default function ManuscriptView({
                 )}
                 {active ? (
                     <DocEditor
-                        key={`${active.kind}:${active.filename}`}
+                        key={`${active.kind}:${active.filename}:${revision}`}
                         format={format}
                         focusMode={focusMode}
                         focus={focus}
@@ -454,6 +489,12 @@ export default function ManuscriptView({
                         onSaved={(info) => updateListEntry(active, info)}
                         fallbackTitle={defaultDocTitle(active.kind, active.filename)}
                         handleRef={editorRef}
+                        match={match}
+                        onMatchShown={() => setMatch(null)}
+                        initialPlace={activePlace}
+                        onLeave={(place) =>
+                            lastPlaces.set(project.path, { doc: active, place, revision })
+                        }
                     />
                 ) : (
                     <div className="view">

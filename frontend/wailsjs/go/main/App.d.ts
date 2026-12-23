@@ -74,6 +74,8 @@ export function ListTrash(arg1:string):Promise<Array<main.TrashItem>>;
 
 export function LoadProject(arg1:string):Promise<main.Project>;
 
+export function NextFilename(arg1:string,arg2:string):Promise<string>;
+
 export function OpenProject():Promise<main.Project>;
 
 export function OpenSharedBook(arg1:string):Promise<main.Project>;

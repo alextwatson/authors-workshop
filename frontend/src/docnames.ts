@@ -1,35 +1,16 @@
 import { main } from "../wailsjs/go/models";
 
-// Next free "<prefix>-NN<ext>" filename given the docs that already exist.
-// Existing files of either manuscript extension count toward the number, so a
-// format switch never collides with leftover names.
-export function nextNumberedFilename(
-    docs: main.ChapterInfo[],
-    prefix: string,
-    ext: string = ".md"
-): { filename: string; number: number } {
-    let max = 0;
+// The title a new chapter or scene starts with: "Chapter 5" after four others.
+// Counted from the list rather than the filename, whose numbers skip ahead once
+// something has been deleted (see NextFilename in docnames.go).
+export function newDocTitle(kind: "chapter" | "scene", docs: main.ChapterInfo[]): string {
+    const label = kind === "chapter" ? "Chapter" : "Scene";
+    let max = docs.length;
     for (const d of docs) {
-        const m = d.filename.match(new RegExp(`^${prefix}-(\\d+)\\.(?:md|txt)$`));
+        const m = d.title.match(new RegExp(`^${label} (\\d+)$`));
         if (m) max = Math.max(max, parseInt(m[1], 10));
     }
-    const number = max + 1 || docs.length + 1;
-    return { filename: `${prefix}-${String(number).padStart(2, "0")}${ext}`, number };
-}
-
-// Next free "<prefix>-NN.json" filename given the .json files that already
-// exist (e.g. characters). Parallels nextNumberedFilename for .md docs.
-export function nextNumberedJson(
-    names: string[],
-    prefix: string
-): { filename: string; number: number } {
-    let max = 0;
-    for (const n of names) {
-        const m = n.match(new RegExp(`^${prefix}-(\\d+)\\.json$`));
-        if (m) max = Math.max(max, parseInt(m[1], 10));
-    }
-    const number = max + 1 || names.length + 1;
-    return { filename: `${prefix}-${String(number).padStart(2, "0")}.json`, number };
+    return `${label} ${max + 1}`;
 }
 
 // The title a manuscript doc falls back to when the writer leaves the field
