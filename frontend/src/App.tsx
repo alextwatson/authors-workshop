@@ -119,7 +119,11 @@ export default function App() {
                 ) : section === "characters" ? (
                     <CharactersView project={project} focusId={focusId} onNavigate={navigate} />
                 ) : section === "worldbuilding" ? (
-                    <WorldBuildingView project={project} focusId={focusId} />
+                    <WorldBuildingView
+                        project={project}
+                        focusId={focusId}
+                        onNavigate={navigate}
+                    />
                 ) : section === "noteboard" ? (
                     <NoteBoardView project={project} focusId={focusId} />
                 ) : (

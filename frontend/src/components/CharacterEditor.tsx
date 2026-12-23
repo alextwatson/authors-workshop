@@ -12,8 +12,10 @@ import {
     serializeCharacter,
 } from "../characters";
 import { newId } from "../docnames";
+import { LinkTarget } from "../links";
 import { blurOnEnter } from "../ui";
 import { DocEditorHandle } from "./DocEditor";
+import Connections from "./Connections";
 
 type Mode = "view" | "edit";
 
@@ -26,6 +28,8 @@ interface Props {
     // Lets the parent drop unsaved edits before trashing the file; otherwise the
     // flush on unmount would recreate it.
     handleRef?: React.MutableRefObject<DocEditorHandle | null>;
+    projectPath: string;
+    filename: string;
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { name: string }) => void;
@@ -33,6 +37,7 @@ interface Props {
     // Outline objects this character's arc points can connect to.
     outlineMoments: OutlineMoment[];
     onJumpToOutline: (outlineId: string) => void;
+    onOpenLink: (target: LinkTarget) => void;
     // Called when a row is removed, so it can be filed in the Trash. The editor
     // is deliberately given read/write rather than a project path, so the owner
     // does the trashing.
@@ -47,12 +52,15 @@ const AUTOSAVE_DELAY_MS = 800;
 // debounced, flush-on-unmount autosave mechanics. Remount (via key) to switch
 // characters.
 export default function CharacterEditor({
+    projectPath,
+    filename,
     read,
     write,
     onSaved,
     fallbackName,
     outlineMoments,
     onJumpToOutline,
+    onOpenLink,
     onTrashRow,
     handleRef,
 }: Props) {
@@ -196,6 +204,17 @@ export default function CharacterEditor({
         );
     }
     if (!loaded) return <div className="editor-pane" />;
+
+    const connections = (
+        <Connections
+            projectPath={projectPath}
+            self={{ kind: "character", filename }}
+            links={character.links}
+            editing={mode === "edit"}
+            onChange={(links) => update({ links })}
+            onOpen={onOpenLink}
+        />
+    );
 
     return (
         <div className="character-sheet">
@@ -445,6 +464,8 @@ export default function CharacterEditor({
                         </button>
                     </div>
 
+                    {connections}
+
                     <div className="editor-status">
                         <span className="save-status-spacer" />
                         <span className={`save-status ${saveState}`}>
@@ -531,10 +552,13 @@ export default function CharacterEditor({
                         </div>
                     )}
 
+                    {connections}
+
                     {!character.role.trim() &&
                         !character.bio.trim() &&
                         character.attrs.length === 0 &&
-                        character.arc.length === 0 && (
+                        character.arc.length === 0 &&
+                        character.links.length === 0 && (
                             <p className="view-empty">
                                 Nothing filled in yet. Press Edit to build this character.
                             </p>
