@@ -8,9 +8,13 @@ import {
     SUGGESTED_CATEGORIES,
 } from "../codex";
 import { blurOnEnter } from "../ui";
+import { DocEditorHandle } from "./DocEditor";
 import CodexBody from "./CodexBody";
 
 interface Props {
+    // Lets the parent drop unsaved edits before trashing the file; otherwise the
+    // flush on unmount would recreate it.
+    handleRef?: React.MutableRefObject<DocEditorHandle | null>;
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { title: string; category: string }) => void;
@@ -28,7 +32,7 @@ const AUTOSAVE_DELAY_MS = 800;
 // A world-building wiki entry editor backed by JSON. Reuses the same debounced,
 // flush-on-unmount autosave mechanics as CharacterEditor/DocEditor, and the same
 // view/edit toggle as the character sheet. Remount (via key) to switch entries.
-export default function CodexEditor({ read, write, onSaved, fallbackTitle, categories }: Props) {
+export default function CodexEditor({ read, write, onSaved, fallbackTitle, categories, handleRef }: Props) {
     const [loaded, setLoaded] = useState(false);
     const [entry, setEntry] = useState<CodexEntry>(emptyCodexEntry);
     const [mode, setMode] = useState<Mode>("view");
@@ -54,6 +58,14 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
+        if (handleRef) {
+            handleRef.current = {
+                discard: () => {
+                    dirtyRef.current = false;
+                    window.clearTimeout(saveTimer.current);
+                },
+            };
+        }
         return () => {
             window.clearTimeout(saveTimer.current);
             if (dirtyRef.current) {

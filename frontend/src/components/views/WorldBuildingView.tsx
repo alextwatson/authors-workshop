@@ -1,13 +1,14 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
     DeleteCodexEntry,
     ListCodexEntries,
+    NextFilename,
     ReadCodexEntry,
     WriteCodexEntry,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { emptyCodexEntry, parseCodexEntry, serializeCodexEntry } from "../../codex";
-import { nextNumberedJson } from "../../docnames";
+import { DocEditorHandle } from "../DocEditor";
 import CodexEditor from "../CodexEditor";
 import AtlasView from "../AtlasView";
 
@@ -52,6 +53,7 @@ export default function WorldBuildingView({ project, focusId }: Props) {
     const [active, setActive] = useState<string | null>(null);
     const [listOpen, setListOpen] = useState(true);
     const [error, setError] = useState("");
+    const editorRef = useRef<DocEditorHandle | null>(null);
 
     useEffect(() => {
         ListCodexEntries(project.path)
@@ -86,11 +88,8 @@ export default function WorldBuildingView({ project, focusId }: Props) {
 
     async function newEntry() {
         setError("");
-        const { filename } = nextNumberedJson(
-            entries.map((e) => e.filename),
-            "entry"
-        );
         try {
+            const filename = await NextFilename(project.path, "codex");
             await WriteCodexEntry(project.path, filename, serializeCodexEntry(emptyCodexEntry()));
             setEntries((es) => [...es, { filename, title: "", category: "" }]);
             setActive(filename);
@@ -102,6 +101,7 @@ export default function WorldBuildingView({ project, focusId }: Props) {
     async function deleteEntry(filename: string) {
         setError("");
         try {
+            if (active === filename) editorRef.current?.discard();
             await DeleteCodexEntry(project.path, filename);
             const next = entries.filter((e) => e.filename !== filename);
             setEntries(next);
@@ -210,6 +210,7 @@ export default function WorldBuildingView({ project, focusId }: Props) {
                         )}
                         {active ? (
                             <CodexEditor
+                                handleRef={editorRef}
                                 key={active}
                                 read={() => ReadCodexEntry(project.path, active)}
                                 write={(content) => WriteCodexEntry(project.path, active, content)}

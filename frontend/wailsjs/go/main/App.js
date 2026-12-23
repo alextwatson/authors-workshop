@@ -142,6 +142,10 @@ export function LoadProject(arg1) {
   return window['go']['main']['App']['LoadProject'](arg1);
 }
 
+export function NextFilename(arg1, arg2) {
+  return window['go']['main']['App']['NextFilename'](arg1, arg2);
+}
+
 export function OpenProject() {
   return window['go']['main']['App']['OpenProject']();
 }
