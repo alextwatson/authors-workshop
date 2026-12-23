@@ -176,12 +176,19 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
                     <CharacterEditor
                         handleRef={editorRef}
                         key={active}
+                        projectPath={project.path}
+                        filename={active}
                         read={() => ReadCharacter(project.path, active)}
                         write={(content) => WriteCharacter(project.path, active, content)}
                         onSaved={(info) => onSaved(active, info.name)}
                         fallbackName={active.replace(/\.json$/, "")}
                         outlineMoments={moments}
                         onJumpToOutline={(id) => onNavigate("outline", id)}
+                        onOpenLink={(t) =>
+                            t.kind === "character"
+                                ? setActive(t.filename)
+                                : onNavigate("worldbuilding", `codex:${t.filename}`)
+                        }
                         onTrashRow={(kind, title, index, item) => {
                             trashItem(project.path, kind, itemTitle(kind, title), {
                                 parent: active,

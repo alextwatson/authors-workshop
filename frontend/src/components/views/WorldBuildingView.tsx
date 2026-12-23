@@ -9,6 +9,7 @@ import {
 import { main } from "../../../wailsjs/go/models";
 import { emptyCodexEntry, parseCodexEntry, serializeCodexEntry } from "../../codex";
 import { DocEditorHandle } from "../DocEditor";
+import { Section } from "../Sidebar";
 import CodexEditor from "../CodexEditor";
 import AtlasView from "../AtlasView";
 
@@ -17,6 +18,7 @@ interface Props {
     // Where to land on arrival, set by search results: "codex:<file>" opens
     // that entry, "atlas" switches to the map.
     focusId?: string | null;
+    onNavigate: (section: Section, focusId?: string | null) => void;
 }
 
 type Tab = "codex" | "atlas";
@@ -47,7 +49,7 @@ function groupByCategory(entries: EntryRef[]): { category: string; entries: Entr
     return names.map((category) => ({ category, entries: groups.get(category)! }));
 }
 
-export default function WorldBuildingView({ project, focusId }: Props) {
+export default function WorldBuildingView({ project, focusId, onNavigate }: Props) {
     const [tab, setTab] = useState<Tab>("codex");
     const [entries, setEntries] = useState<EntryRef[]>([]);
     const [active, setActive] = useState<string | null>(null);
@@ -212,11 +214,18 @@ export default function WorldBuildingView({ project, focusId }: Props) {
                             <CodexEditor
                                 handleRef={editorRef}
                                 key={active}
+                                projectPath={project.path}
+                                filename={active}
                                 read={() => ReadCodexEntry(project.path, active)}
                                 write={(content) => WriteCodexEntry(project.path, active, content)}
                                 onSaved={(info) => onSaved(active, info)}
                                 fallbackTitle={active.replace(/\.json$/, "")}
                                 categories={categories}
+                                onOpenLink={(t) =>
+                                    t.kind === "codex"
+                                        ? setActive(t.filename)
+                                        : onNavigate("characters", t.filename)
+                                }
                             />
                         ) : (
                             <div className="view">
