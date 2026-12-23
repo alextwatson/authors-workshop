@@ -28,6 +28,7 @@ import { parseCharacter } from "./characters";
 import { parseCodexEntry } from "./codex";
 import { parseDoc } from "./components/DocEditor";
 import { Section } from "./components/Sidebar";
+import { Link } from "./links";
 import { parseNoteBoard } from "./noteboard";
 import { parseOutlines } from "./outline";
 
@@ -81,6 +82,10 @@ const SECTION_ORDER: Section[] = [
 
 function field(label: string, text: string): SearchField[] {
     return text && text.trim() ? [{ label, text }] : [];
+}
+
+function linkNotes(links: Link[]): SearchField[] {
+    return field("connections", links.map((l) => l.note.trim()).filter(Boolean).join(" · "));
 }
 
 // --- matching ---------------------------------------------------------------
@@ -216,6 +221,7 @@ function docFromCharacter(filename: string, json: string): SearchDoc {
             ...field("bio", c.bio),
             ...c.attrs.flatMap((a) => field(a.label.trim() || "attribute", a.value)),
             ...field("arc", c.arc.map((p) => p.text).join(" · ")),
+            ...linkNotes(c.links),
         ],
     };
 }
@@ -232,6 +238,7 @@ function docFromCodexEntry(filename: string, json: string): SearchDoc {
             ...field("pronunciation", e.pronunciation),
             ...field("category", e.category),
             ...field("text", e.body),
+            ...linkNotes(e.links),
         ],
     };
 }

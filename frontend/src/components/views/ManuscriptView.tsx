@@ -5,6 +5,7 @@ import {
     ListChapters,
     ListParts,
     ListScenes,
+    NextFilename,
     PromoteSceneToChapter,
     ReadChapter,
     ReadScene,
@@ -15,7 +16,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import DocEditor, { DocEditorHandle, DocPlace, serializeDoc } from "../DocEditor";
-import { defaultDocTitle, newId, nextNumberedFilename } from "../../docnames";
+import { defaultDocTitle, newDocTitle, newId } from "../../docnames";
 import { itemTitle, trashItem } from "../../trashitems";
 import { blurOnEnter } from "../../ui";
 
@@ -71,7 +72,6 @@ export default function ManuscriptView({
     const editorRef = useRef<DocEditorHandle | null>(null);
 
     const format = project.meta.manuscriptFormat || "md";
-    const ext = format === "txt" ? ".txt" : ".md";
 
     useEffect(() => {
         setLoaded(false);
@@ -189,9 +189,9 @@ export default function ManuscriptView({
     }
 
     async function newChapter() {
-        const { filename, number } = nextNumberedFilename(chapters, "chapter", ext);
         try {
-            await WriteChapter(project.path, filename, serializeDoc(`Chapter ${number}`, "", format));
+            const filename = await NextFilename(project.path, "chapter");
+            await WriteChapter(project.path, filename, serializeDoc(newDocTitle("chapter", chapters), "", format));
             setChapters(await ListChapters(project.path));
             setActive({ kind: "chapter", filename });
         } catch (err) {
@@ -200,9 +200,9 @@ export default function ManuscriptView({
     }
 
     async function newScene() {
-        const { filename, number } = nextNumberedFilename(scenes, "scene", ext);
         try {
-            await WriteScene(project.path, filename, serializeDoc(`Scene ${number}`, "", format));
+            const filename = await NextFilename(project.path, "scene");
+            await WriteScene(project.path, filename, serializeDoc(newDocTitle("scene", scenes), "", format));
             setScenes(await ListScenes(project.path));
             setActive({ kind: "scene", filename });
         } catch (err) {

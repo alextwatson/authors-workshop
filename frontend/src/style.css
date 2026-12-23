@@ -2376,6 +2376,25 @@ button.git-repo-link:hover {
   padding: 5px 9px;
 }
 
+/* --- Connections between characters and codex entries --- */
+
+.connection-title {
+  width: 160px;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+  font-size: calc(14px * var(--text-scale, 1));
+  color: var(--text);
+}
+
+.view-connection {
+  margin-left: -4px; /* the link button has 4px of padding */
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: calc(14px * var(--text-scale, 1));
+  color: var(--text-dim);
+}
+
 .outline-node-wrap.highlight .outline-card {
   box-shadow: 0 0 0 2px var(--accent);
   transition: box-shadow 0.3s ease;

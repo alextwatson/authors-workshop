@@ -1,7 +1,9 @@
 // Character sheet data model, stored as one characters/character-NN.json file
 // each. The filename is the stable id; the display name lives inside the JSON,
-// so renaming a character never orphans references to it (e.g. emotional-arc
-// states keyed by character id).
+// so renaming a character never orphans references to it (e.g. links from codex
+// entries, see links.ts).
+
+import { Link, parseLinks } from "./links";
 
 export type AttrType = "text" | "scale";
 
@@ -34,6 +36,8 @@ export interface Character {
     bio: string;
     attrs: CharAttr[];
     arc: ArcPoint[];
+    // Connections to other characters and codex entries.
+    links: Link[];
 }
 
 export const DEFAULT_SCALE_MIN = 1;
@@ -85,6 +89,7 @@ export function parseCharacter(json: string): Character {
                           .map(normalizeArcPoint)
                           .filter((p: ArcPoint | null): p is ArcPoint => p !== null)
                     : [],
+                links: parseLinks(data.links),
             };
         }
     } catch {
@@ -98,7 +103,7 @@ export function serializeCharacter(c: Character): string {
 }
 
 export function emptyCharacter(): Character {
-    return { name: "", pronunciation: "", role: "", bio: "", attrs: [], arc: [] };
+    return { name: "", pronunciation: "", role: "", bio: "", attrs: [], arc: [], links: [] };
 }
 
 // A freshly created sheet with nothing filled in yet — used to decide whether
@@ -110,7 +115,8 @@ export function isEmptyCharacter(c: Character): boolean {
         !c.role.trim() &&
         !c.bio.trim() &&
         c.attrs.length === 0 &&
-        c.arc.length === 0
+        c.arc.length === 0 &&
+        c.links.length === 0
     );
 }
 

@@ -1,9 +1,12 @@
+import { ReactNode } from "react";
 import { CodexEntry } from "../codex";
 
 interface Props {
     entry: CodexEntry;
     fallbackTitle: string;
     emptyText: string;
+    // Shown after the entry: the codex page puts its connections here.
+    children?: ReactNode;
 }
 
 // Split a line into runs, rendering **bold** spans as <strong>.
@@ -43,7 +46,7 @@ function renderBody(body: string) {
 
 // A codex entry laid out for reading. Shared by the codex page and the panel
 // that opens over the manuscript.
-export default function CodexSheet({ entry, fallbackTitle, emptyText }: Props) {
+export default function CodexSheet({ entry, fallbackTitle, emptyText, children }: Props) {
     return (
         <div className="sheet-view">
             <h1 className="view-name">{entry.title.trim() || fallbackTitle}</h1>
@@ -58,6 +61,7 @@ export default function CodexSheet({ entry, fallbackTitle, emptyText }: Props) {
             ) : (
                 <p className="view-empty">{emptyText}</p>
             )}
+            {children}
         </div>
     );
 }

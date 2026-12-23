@@ -1,3 +1,4 @@
+import { ReactNode } from "react";
 import { Character, scaleFraction } from "../characters";
 
 export interface OutlineMoment {
@@ -13,6 +14,8 @@ interface Props {
     // to jump, which shows the beats without their links.
     outlineMoments?: OutlineMoment[];
     onJumpToOutline?: (outlineId: string) => void;
+    // Shown after the sheet: the character page puts its connections here.
+    children?: ReactNode;
 }
 
 // A character laid out for reading. Shared by the character page and the panel
@@ -23,6 +26,7 @@ export default function CharacterSheet({
     emptyText,
     outlineMoments = [],
     onJumpToOutline,
+    children,
 }: Props) {
     return (
         <div className="sheet-view">
@@ -101,10 +105,13 @@ export default function CharacterSheet({
                 </div>
             )}
 
+            {children}
+
             {!character.role.trim() &&
                 !character.bio.trim() &&
                 character.attrs.length === 0 &&
-                character.arc.length === 0 && (
+                character.arc.length === 0 &&
+                character.links.length === 0 && (
                     <p className="view-empty">{emptyText}</p>
                 )}
         </div>

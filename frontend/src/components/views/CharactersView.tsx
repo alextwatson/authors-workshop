@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     DeleteCharacter,
     ListChapters,
     ListCharacters,
     ListScenes,
+    NextFilename,
     ReadCharacter,
     ReadOutline,
     WriteCharacter,
 } from "../../../wailsjs/go/main/App";
 import { main } from "../../../wailsjs/go/models";
 import { emptyCharacter, parseCharacter, serializeCharacter } from "../../characters";
-import { nextNumberedJson } from "../../docnames";
 import { parseOutlines } from "../../outline";
 import { itemTitle, trashItem } from "../../trashitems";
 import { Section } from "../Sidebar";
+import { DocEditorHandle } from "../DocEditor";
 import CharacterEditor from "../CharacterEditor";
 import { OutlineMoment } from "../CharacterSheet";
 
@@ -36,6 +37,7 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
     const [active, setActive] = useState<string | null>(null);
     const [listOpen, setListOpen] = useState(true);
     const [error, setError] = useState("");
+    const editorRef = useRef<DocEditorHandle | null>(null);
 
     // Load the outline's objects so arc beats can connect to them. Doc nodes
     // borrow their title from the manuscript file lists.
@@ -94,11 +96,8 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
 
     async function newCharacter() {
         setError("");
-        const { filename } = nextNumberedJson(
-            chars.map((c) => c.filename),
-            "character"
-        );
         try {
+            const filename = await NextFilename(project.path, "character");
             await WriteCharacter(project.path, filename, serializeCharacter(emptyCharacter()));
             setChars((cs) => [...cs, { filename, name: "" }]);
             setActive(filename);
@@ -110,6 +109,7 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
     async function deleteCharacter(filename: string) {
         setError("");
         try {
+            if (active === filename) editorRef.current?.discard();
             await DeleteCharacter(project.path, filename);
             const next = chars.filter((c) => c.filename !== filename);
             setChars(next);
@@ -175,13 +175,21 @@ export default function CharactersView({ project, focusId, onNavigate }: Props) 
                 )}
                 {active ? (
                     <CharacterEditor
+                        handleRef={editorRef}
                         key={active}
+                        projectPath={project.path}
+                        filename={active}
                         read={() => ReadCharacter(project.path, active)}
                         write={(content) => WriteCharacter(project.path, active, content)}
                         onSaved={(info) => onSaved(active, info.name)}
                         fallbackName={active.replace(/\.json$/, "")}
                         outlineMoments={moments}
                         onJumpToOutline={(id) => onNavigate("outline", id)}
+                        onOpenLink={(t) =>
+                            t.kind === "character"
+                                ? setActive(t.filename)
+                                : onNavigate("worldbuilding", `codex:${t.filename}`)
+                        }
                         onTrashRow={(kind, title, index, item) => {
                             trashItem(project.path, kind, itemTitle(kind, title), {
                                 parent: active,

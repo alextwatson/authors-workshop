@@ -8,10 +8,18 @@ import {
     SUGGESTED_CATEGORIES,
 } from "../codex";
 import { blurOnEnter } from "../ui";
+import { DocEditorHandle } from "./DocEditor";
+import { LinkTarget } from "../links";
 import CodexBody from "./CodexBody";
 import CodexSheet from "./CodexSheet";
+import Connections from "./Connections";
 
 interface Props {
+    // Lets the parent drop unsaved edits before trashing the file; otherwise the
+    // flush on unmount would recreate it.
+    handleRef?: React.MutableRefObject<DocEditorHandle | null>;
+    projectPath: string;
+    filename: string;
     read: () => Promise<string>;
     write: (content: string) => Promise<void>;
     onSaved?: (info: { title: string; category: string }) => void;
@@ -19,6 +27,7 @@ interface Props {
     // Categories already used elsewhere in the project, offered as datalist
     // suggestions alongside SUGGESTED_CATEGORIES.
     categories: string[];
+    onOpenLink: (target: LinkTarget) => void;
 }
 
 type SaveState = "idle" | "unsaved" | "saved" | "error";
@@ -29,7 +38,17 @@ const AUTOSAVE_DELAY_MS = 800;
 // A world-building wiki entry editor backed by JSON. Reuses the same debounced,
 // flush-on-unmount autosave mechanics as CharacterEditor/DocEditor, and the same
 // view/edit toggle as the character sheet. Remount (via key) to switch entries.
-export default function CodexEditor({ read, write, onSaved, fallbackTitle, categories }: Props) {
+export default function CodexEditor({
+    projectPath,
+    filename,
+    read,
+    write,
+    onSaved,
+    fallbackTitle,
+    categories,
+    onOpenLink,
+    handleRef,
+}: Props) {
     const [loaded, setLoaded] = useState(false);
     const [entry, setEntry] = useState<CodexEntry>(emptyCodexEntry);
     const [mode, setMode] = useState<Mode>("view");
@@ -55,6 +74,14 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
                 setLoaded(true);
             })
             .catch((err) => setError(String(err)));
+        if (handleRef) {
+            handleRef.current = {
+                discard: () => {
+                    dirtyRef.current = false;
+                    window.clearTimeout(saveTimer.current);
+                },
+            };
+        }
         return () => {
             window.clearTimeout(saveTimer.current);
             if (dirtyRef.current) {
@@ -99,6 +126,17 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
         );
     }
     if (!loaded) return <div className="editor-pane" />;
+
+    const connections = (
+        <Connections
+            projectPath={projectPath}
+            self={{ kind: "codex", filename }}
+            links={entry.links}
+            editing={mode === "edit"}
+            onChange={(links) => update({ links })}
+            onOpen={onOpenLink}
+        />
+    );
 
     // Existing categories first, then any suggested ones not already present.
     const options = [
@@ -177,6 +215,7 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
                         </datalist>
                     </label>
                     <CodexBody value={entry.body} onChange={(v) => update({ body: v })} />
+                    {connections}
 
                     <div className="editor-status">
                         <span className="save-status-spacer" />
@@ -192,7 +231,9 @@ export default function CodexEditor({ read, write, onSaved, fallbackTitle, categ
                     entry={entry}
                     fallbackTitle={fallbackTitle}
                     emptyText="Nothing written yet. Press Edit to start this entry."
-                />
+                >
+                    {connections}
+                </CodexSheet>
             )}
         </div>
     );
