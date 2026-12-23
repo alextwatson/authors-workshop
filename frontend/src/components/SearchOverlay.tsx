@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { main } from "../../wailsjs/go/models";
 import { buildSearchIndex, matchDocs, SearchDoc, SearchHit } from "../search";
+import { useOverlayFocus } from "../ui";
 import { Section } from "./Sidebar";
 
 interface Props {
@@ -9,7 +10,7 @@ interface Props {
     onJump: (section: Section, focusId: string) => void;
 }
 
-const SECTION_LABEL: Record<Section, string> = {
+export const SECTION_LABEL: Record<Section, string> = {
     manuscript: "Manuscript",
     outline: "Outline",
     characters: "Characters",
@@ -27,6 +28,8 @@ export default function SearchOverlay({ project, onClose, onJump }: Props) {
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState(0);
     const listRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    useOverlayFocus(inputRef);
 
     useEffect(() => {
         let live = true;
@@ -71,18 +74,25 @@ export default function SearchOverlay({ project, onClose, onJump }: Props) {
     }
 
     return (
-        <div className="search-backdrop" onMouseDown={onClose}>
+        <div
+            className="search-backdrop"
+            onMouseDown={(e) => {
+                // Keep the click from taking focus off the page we return to.
+                e.preventDefault();
+                onClose();
+            }}
+        >
             <div
                 className="search-panel"
                 onMouseDown={(e) => e.stopPropagation()}
                 onKeyDown={onKeyDown}
             >
                 <input
+                    ref={inputRef}
                     className="search-input"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search this project…"
-                    autoFocus
                     spellCheck={false}
                 />
                 <div className="search-results" ref={listRef}>

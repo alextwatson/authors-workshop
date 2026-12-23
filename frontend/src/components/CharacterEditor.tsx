@@ -8,18 +8,13 @@ import {
     emptyCharacter,
     isEmptyCharacter,
     parseCharacter,
-    scaleFraction,
     serializeCharacter,
 } from "../characters";
 import { newId } from "../docnames";
 import { blurOnEnter } from "../ui";
+import CharacterSheet, { OutlineMoment } from "./CharacterSheet";
 
 type Mode = "view" | "edit";
-
-export interface OutlineMoment {
-    id: string;
-    label: string;
-}
 
 interface Props {
     read: () => Promise<string>;
@@ -442,91 +437,13 @@ export default function CharacterEditor({
                     </div>
                 </>
             ) : (
-                <div className="sheet-view">
-                    <h1 className="view-name">{character.name.trim() || fallbackName}</h1>
-                    {character.pronunciation.trim() && (
-                        <div className="view-pronunciation">{character.pronunciation}</div>
-                    )}
-                    {character.role.trim() && <div className="view-role">{character.role}</div>}
-                    {character.bio.trim() && <p className="view-bio">{character.bio}</p>}
-
-                    {character.attrs.length > 0 && (
-                        <div className="view-section">
-                            <div className="attrs-heading">Attributes</div>
-                            <div className="view-attrs">
-                                {character.attrs.map((attr) => {
-                                    const frac = scaleFraction(attr);
-                                    return (
-                                        <div className="view-attr" key={attr.id}>
-                                            <div className="view-attr-label">
-                                                {attr.label.trim() || "Untitled"}
-                                            </div>
-                                            {attr.type === "scale" ? (
-                                                <div className="view-scale">
-                                                    <span className="view-scale-track">
-                                                        <span
-                                                            className="view-scale-fill"
-                                                            style={{ width: `${(frac ?? 0) * 100}%` }}
-                                                        />
-                                                    </span>
-                                                    <span className="view-scale-num">
-                                                        {attr.value.trim() || "—"}
-                                                        <span className="view-scale-max">
-                                                            {" "}
-                                                            / {attr.max}
-                                                        </span>
-                                                    </span>
-                                                </div>
-                                            ) : (
-                                                <div className="view-attr-value">
-                                                    {attr.value.trim() || "—"}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    {character.arc.length > 0 && (
-                        <div className="view-section">
-                            <div className="attrs-heading">Emotional Arc</div>
-                            <ol className="view-arc">
-                                {character.arc.map((point) => {
-                                    const label = outlineMoments.find(
-                                        (m) => m.id === point.outlineId
-                                    )?.label;
-                                    return (
-                                        <li className="view-arc-point" key={point.id}>
-                                            <span className="view-arc-text">
-                                                {point.text.trim() || "—"}
-                                            </span>
-                                            {label && (
-                                                <button
-                                                    className="view-arc-link"
-                                                    title="Go to this moment in the Outline"
-                                                    onClick={() => onJumpToOutline(point.outlineId)}
-                                                >
-                                                    {label} →
-                                                </button>
-                                            )}
-                                        </li>
-                                    );
-                                })}
-                            </ol>
-                        </div>
-                    )}
-
-                    {!character.role.trim() &&
-                        !character.bio.trim() &&
-                        character.attrs.length === 0 &&
-                        character.arc.length === 0 && (
-                            <p className="view-empty">
-                                Nothing filled in yet. Press Edit to build this character.
-                            </p>
-                        )}
-                </div>
+                <CharacterSheet
+                    character={character}
+                    fallbackName={fallbackName}
+                    emptyText="Nothing filled in yet. Press Edit to build this character."
+                    outlineMoments={outlineMoments}
+                    onJumpToOutline={onJumpToOutline}
+                />
             )}
         </div>
     );
