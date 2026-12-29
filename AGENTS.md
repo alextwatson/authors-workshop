@@ -21,8 +21,7 @@ This app is deliberately **clean and simple** — a distraction-free tool for wr
 - `cd frontend && npx tsc --noEmit` — type-check the frontend alone.
 - `go vet ./...` / `go build ./...` — check the Go backend alone.
 - `wails generate module` — regenerate the `frontend/wailsjs` bindings after changing any exported `App` method signature (see below).
-
-There is no test suite.
+- `go test ./core` — tests for combining two edited copies of a book (`core/combine_test.go`). They run against a local bare repository, so no network or GitHub sign-in is needed. Nothing else has automated tests.
 
 The scripts set `GOTOOLCHAIN=go1.25.14`, because the Wails v2 CLI can't read packages built by Go 1.27+. It fails with `package "context" without types was imported`. Go downloads that toolchain once. When running `wails dev` or `wails build` by hand, set the same variable.
 
@@ -55,7 +54,7 @@ Notes:
 - Signing uses the `Developer ID Application: Alexander Watson (X3UVKT2D2Q)` cert in the login keychain. Notarization uses a notarytool keychain profile named `authors-workshop`, created once with `xcrun notarytool store-credentials authors-workshop --apple-id <email> --team-id X3UVKT2D2Q` and an app-specific password.
 - Build **universal** (`-platform darwin/universal`), not the default arm64-only, so Intel Macs work too.
 - The object must keep the name `authors-workshop-mac.dmg`.
-- Developer ID is for direct download only. The Mac App Store needs a separate sandboxed build signed with the Apple Distribution cert — not set up yet.
+- Developer ID is for direct download only. The Mac App Store version is a separate sandboxed build signed with the Apple Distribution cert (see below).
 - Publishing needs `wrangler` logged in (`wrangler login`); the disk image and `build/bin` are gitignored, so the binary lives only in R2, never in git.
 
 ### Building for the Mac App Store
@@ -97,7 +96,7 @@ my-novel/
     scenes/scene-NN.*     # loose scenes (same format as chapters), can be promoted to chapters
     order.json            # user's drag-order for chapters/scenes + Part dividers
   outline.json            # hierarchical outline (opaque JSON owned by frontend)
-  characters/char-NN.json # one file per character
+  characters/character-NN.json # one file per character
   worldbuilding/
     locations.json, lore.json
     codex/entry-NN.json   # wiki entries, one file each

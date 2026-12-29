@@ -50,3 +50,7 @@ wails build
 - `main.go`, `app.go`, `project.go` — Go backend: folder dialogs, project scaffolding, atomic file read/write, Wails bindings
 - `frontend/src` — React UI: startup screen, sidebar navigation, section views
 - `frontend/wailsjs` — generated bindings (regenerate with `wails generate module`)
+
+## License
+
+Copyright © 2026 Alexander Watson. Source available to read; all rights reserved.
