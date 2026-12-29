@@ -324,7 +324,7 @@ func mergeText(base, ours, theirs string) (string, bool) {
 
 // numbered matches the app's numbered files: chapters, scenes, characters and
 // codex entries.
-var numbered = regexp.MustCompile(`^(manuscript/|manuscript/scenes/|characters/|worldbuilding/codex/)(chapter|scene|char|entry)-(\d+)\.(md|txt|json)$`)
+var numbered = regexp.MustCompile(`^(manuscript/|manuscript/scenes/|characters/|worldbuilding/codex/)(chapter|scene|character|entry)-(\d+)\.(md|txt|json)$`)
 
 // conflictCopy finds a home for GitHub's version of a file both copies changed.
 // A chapter or scene edited on both sides becomes a loose scene titled
